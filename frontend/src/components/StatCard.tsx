@@ -15,20 +15,20 @@ export function StatCard({
   color?: string;
 }) {
   return (
-    <Paper p={22} h="100%">
+    <Paper p={16} h="100%">
       <Group justify="space-between" align="flex-start">
         <Text size="xs" c="dimmed" fw={500}>
           {label}
         </Text>
-        <ThemeIcon variant="light" color={color} size={34} radius="md">
+        <ThemeIcon variant="light" color={color} size={28} radius="md">
           <Icon size={18} stroke={1.7} />
         </ThemeIcon>
       </Group>
-      <Box mt={10}>
-        <Text fw={600} size="28px" lts={-1} c="#262b24">
+      <Box mt={6}>
+        <Text fw={600} size="26px" lts={-1} c="#262b24">
           {value}
         </Text>
-        <Text size="xs" c="dimmed" mt={8}>
+        <Text size="xs" c="dimmed" mt={4}>
           {detail}
         </Text>
       </Box>

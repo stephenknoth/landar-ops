@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkspace } from "./useWorkspace";
 import { useRecordEditor } from "./useRecordEditor";
+import { useDashboard } from "./useDashboard";
 import type { BusinessRecord, ExpenseEntry, Summary, User } from "./types";
 
 const user: User = {
@@ -42,6 +43,69 @@ afterEach(() => {
 });
 
 describe("shared record flows", () => {
+  it("filters outstanding revenue by period without offsetting other debts with overpayments", async () => {
+    const year = new Date().getFullYear();
+    const records: BusinessRecord[] = [
+      {
+        contract: "1000.00",
+        received: "400.00",
+        date: `${year}-01-01`,
+        status: "Partially paid" as const,
+      },
+      {
+        contract: "200.00",
+        received: "0.00",
+        date: `${year - 1}-01-01`,
+        status: "Unpaid" as const,
+      },
+      {
+        contract: "50.00",
+        received: "60.00",
+        date: `${year}-01-01`,
+        status: "Paid" as const,
+      },
+    ].map((entry, index) => ({
+      id: index + 1,
+      created_by: 1,
+      updated_by: 1,
+      revision: 1,
+      updated_at: `${entry.date}T12:00:00Z`,
+      source: "Application",
+      data: {
+        kind: "revenue",
+        date: entry.date,
+        revenue_stream: "Consulting",
+        project: "",
+        client: `Client ${index + 1}`,
+        generated_by: "Annalou",
+        delivered_by: "Nathalie",
+        contract_value: entry.contract,
+        amount_received: entry.received,
+        direct_expenses: "0.00",
+        member_compensation: "0.00",
+        payment_status: entry.status,
+        notes: "",
+      },
+    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(url.includes("/summary") ? emptySummary : records),
+      ),
+    );
+    const { wrapper, client } = testProvider();
+    const { result } = renderHook(() => useDashboard(), { wrapper });
+    await waitFor(() => expect(result.current.records.isSuccess).toBe(true));
+    expect(result.current.outstandingRevenue).toBe(800);
+    expect(result.current.unpaidCount).toBe(1);
+    expect(result.current.partialCount).toBe(1);
+    act(() => result.current.setPeriod("year"));
+    expect(result.current.outstandingRevenue).toBe(600);
+    expect(result.current.unpaidCount).toBe(0);
+    expect(result.current.partialCount).toBe(1);
+    client.clear();
+  });
+
   it("refetches the record list and financial totals after a successful mutation", async () => {
     const data: ExpenseEntry = {
       kind: "expense",

@@ -12,7 +12,6 @@ import {
   Tabs,
   Text,
   TextInput,
-  ThemeIcon,
   Title,
 } from "@mantine/core";
 import {
@@ -38,18 +37,12 @@ export function AdminPage({ user }: { user: User }) {
       .includes(page.search.toLowerCase()),
   );
   return (
-    <Stack gap={26}>
+    <Stack gap="md">
       <Group justify="space-between" align="flex-end">
         <Box>
-          <Text size="10px" c="forest.7" lts={1.7} fw={600} mb={10}>
-            A WELL-KEPT WORKSPACE
-          </Text>
-          <Title order={1} size={30} lts={-1}>
+          <Title order={1} size={24}>
             Administration
           </Title>
-          <Text c="dimmed" size="sm" mt={8}>
-            The people and permissions that keep everything running.
-          </Text>
         </Box>
         <Badge
           color="forest"
@@ -61,7 +54,7 @@ export function AdminPage({ user }: { user: User }) {
         </Badge>
       </Group>
       <Tabs defaultValue="users" keepMounted={false}>
-        <Tabs.List mb="xl">
+        <Tabs.List mb="md">
           <Tabs.Tab value="users" leftSection={<IconUsers size={16} />}>
             Users
           </Tabs.Tab>
@@ -77,12 +70,12 @@ export function AdminPage({ user }: { user: User }) {
         </Tabs.List>
         <Tabs.Panel value="users">
           <Paper p={0}>
-            <Group p="xl" justify="space-between">
+            <Group p="md" justify="space-between">
               <Box>
-                <Text fw={600}>Your team</Text>
+                <Text fw={600}>Users</Text>
                 <Text size="xs" c="dimmed" mt={5}>
                   {state.users.data?.filter((item) => item.active).length ?? 0}{" "}
-                  active users · two simple roles
+                  active users
                 </Text>
               </Box>
               <Button
@@ -93,7 +86,7 @@ export function AdminPage({ user }: { user: User }) {
               </Button>
             </Group>
             <TextInput
-              mx="xl"
+              mx="md"
               mb="lg"
               maw={340}
               aria-label="Search users"
@@ -103,13 +96,13 @@ export function AdminPage({ user }: { user: User }) {
               onChange={(event) => page.setSearch(event.currentTarget.value)}
             />
             {state.users.isPending ? (
-              <Skeleton h={150} m="xl" />
+              <Skeleton h={150} m="md" />
             ) : state.users.error ? (
-              <Alert color="red" m="xl">
+              <Alert color="red" m="md">
                 {state.users.error.message}
               </Alert>
             ) : (
-              <Box px="xl" pb="xl">
+              <Box px="md" pb="md">
                 <Table.ScrollContainer minWidth={600}>
                   <Table>
                     <Table.Thead>
@@ -127,7 +120,7 @@ export function AdminPage({ user }: { user: User }) {
                           <Table.Td>
                             <Group gap="sm">
                               <Avatar
-                                radius="xl"
+                                radius="md"
                                 size={34}
                                 color={
                                   item.role === "admin" ? "forest" : "stone"
@@ -185,7 +178,7 @@ export function AdminPage({ user }: { user: User }) {
                   </Table>
                 </Table.ScrollContainer>
                 {!users.length && (
-                  <Text py="xl" c="dimmed" ta="center" size="sm">
+                  <Text py="md" c="dimmed" ta="center" size="sm">
                     No users match this search.
                   </Text>
                 )}
@@ -197,7 +190,7 @@ export function AdminPage({ user }: { user: User }) {
           <Paper>
             <Text fw={600}>Activity history</Text>
             <Text c="dimmed" size="xs" mt={5} mb="lg">
-              The last 100 workspace changes, with the person behind each one.
+              Latest 100 changes
             </Text>
             {state.audit.isPending ? (
               <Skeleton height={180} />
@@ -237,26 +230,33 @@ export function AdminPage({ user }: { user: User }) {
         </Tabs.Panel>
         <Tabs.Panel value="workspace">
           <Paper maw={750}>
-            <Group gap="md">
-              <ThemeIcon variant="light" color="forest" size={42} radius="md">
-                <IconAdjustments size={21} />
-              </ThemeIcon>
-              <div>
-                <Text fw={600}>Room to grow</Text>
-                <Text c="dimmed" size="sm" mt={5}>
-                  A home for future workspace settings.
-                </Text>
-              </div>
-            </Group>
-            <Text size="sm" mt="xl" lh={1.8} c="dimmed">
-              This workspace uses USD and two roles: administrator and member.
-              Business records are shared across the team. The admin area is
-              ready to expand as your management needs take shape.
+            <Text fw={600} mb="sm">
+              Workspace configuration
             </Text>
-            <Alert mt="xl" color="forest" title="Workbook foundation">
-              Your original workbook is preserved. The app stores records in its
-              own database; changes are not synced back to Google Sheets.
-            </Alert>
+            <Table>
+              <Table.Tbody>
+                <Table.Tr>
+                  <Table.Td>Currency</Table.Td>
+                  <Table.Td>USD</Table.Td>
+                </Table.Tr>
+                <Table.Tr>
+                  <Table.Td>Roles</Table.Td>
+                  <Table.Td>Administrator, member</Table.Td>
+                </Table.Tr>
+                <Table.Tr>
+                  <Table.Td>Business records</Table.Td>
+                  <Table.Td>Shared viewing and editing</Table.Td>
+                </Table.Tr>
+                <Table.Tr>
+                  <Table.Td>Reimbursement decisions</Table.Td>
+                  <Table.Td>Administrators only</Table.Td>
+                </Table.Tr>
+                <Table.Tr>
+                  <Table.Td>Google Sheets sync</Table.Td>
+                  <Table.Td>Disabled</Table.Td>
+                </Table.Tr>
+              </Table.Tbody>
+            </Table>
           </Paper>
         </Tabs.Panel>
       </Tabs>

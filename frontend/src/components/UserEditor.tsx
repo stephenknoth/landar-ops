@@ -27,7 +27,7 @@ export function UserEditor({
     <Modal
       opened
       onClose={onClose}
-      title={<Text fw={600}>{user ? "Manage user" : "Add a teammate"}</Text>}
+      title={<Text fw={600}>{user ? "Manage user" : "Add user"}</Text>}
       centered
       closeOnClickOutside={false}
     >
@@ -38,11 +38,11 @@ export function UserEditor({
         }}
       >
         <Stack gap="lg">
-          <Text size="sm" c="dimmed">
-            {user
-              ? "Update this person’s account and workspace access."
-              : "Create an account and share the initial password with your teammate securely."}
-          </Text>
+          {!user && (
+            <Text size="sm" c="dimmed">
+              Share the initial password with the user securely.
+            </Text>
+          )}
           <TextInput
             label="Full name"
             required

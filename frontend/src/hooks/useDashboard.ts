@@ -24,9 +24,27 @@ export function useDashboard() {
       data.kind === "expense" && data.reimbursement_status === "Pending",
   );
   const activity = records
-    .filter(({ data }) => data.kind !== "asset")
+    .slice()
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-    .slice(0, 5);
+    .slice(0, 10);
+  const outstandingRevenue = records.reduce(
+    (total, { data }) =>
+      total +
+      (data.kind === "revenue"
+        ? Math.max(
+            0,
+            Number(data.contract_value) - Number(data.amount_received),
+          )
+        : 0),
+    0,
+  );
+  const unpaidCount = records.filter(
+    ({ data }) => data.kind === "revenue" && data.payment_status === "Unpaid",
+  ).length;
+  const partialCount = records.filter(
+    ({ data }) =>
+      data.kind === "revenue" && data.payment_status === "Partially paid",
+  ).length;
   const year = now.getFullYear();
   const months = Array.from({ length: 12 }, (_, index) => {
     const prefix = `${year}-${String(index + 1).padStart(2, "0")}`;
@@ -64,5 +82,8 @@ export function useDashboard() {
     year,
     pending,
     activity,
+    outstandingRevenue,
+    unpaidCount,
+    partialCount,
   };
 }

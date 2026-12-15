@@ -67,7 +67,7 @@ export function GlobalSearch({
         ))}
         <Text c="dimmed" size="sm" py="md" ta="center">
           {!state.query.trim()
-            ? "Everything in one place. Start typing to find it."
+            ? "Enter a search term."
             : !state.matches.length
               ? "No records match your search."
               : "Showing up to 10 matching records."}

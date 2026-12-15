@@ -26,11 +26,7 @@ export function useWorkspace(start = "", end = "") {
         : api<BusinessRecord>("/records", "POST", data),
     onSuccess: async () => {
       await refreshWorkspace(client);
-      notifications.show({
-        title: "Saved",
-        message: "Your workspace is up to date.",
-        color: "forest",
-      });
+      notifications.show({ message: "Record saved.", color: "forest" });
     },
     onError: (error) =>
       notifications.show({

@@ -52,7 +52,11 @@ The database is created at `backend/data/landar.sqlite3`. Its path can be overri
 - Administrator and member accounts. All active users can view and edit shared business records, including records created by other people.
 - Administrator-only user creation, role changes, account deactivation/reactivation, password resets, and audit history. Administrator-only reimbursement decisions; decided expenses require an administrator to change or delete them, protecting approved amounts.
 - Revocable server-side sessions in HTTP-only cookies, scrypt password hashing, login throttling, same-origin mutation checks, account session revocation, and protection against accidental concurrent overwrites.
-- Responsive desktop/mobile layouts and a workspace tab reserved for future administration features.
+- Compact desktop/mobile layouts, with records and contribution totals ahead of optional charts, plus an administration tab showing current workspace configuration.
+
+## Interface conventions
+
+Interface copy should be functional: page names, field labels, totals, statuses, and necessary instructions. Do not add invented slogans, motivational quotes, welcome banners, or decorative copy. The supplied tagline, “Everything is better outside,” is used only on the sign-in screen. Keep business screens focused on tracking and planning, with compact spacing and tables visible before optional charts.
 
 ## Workbook analysis
 

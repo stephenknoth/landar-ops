@@ -70,9 +70,9 @@ export function WorkspaceLayout({
     "Administration";
   return (
     <AppShell
-      header={{ height: 76 }}
+      header={{ height: 60 }}
       navbar={{ width: 235, breakpoint: "sm", collapsed: { mobile: !opened } }}
-      padding={{ base: "md", md: 30 }}
+      padding={{ base: 12, md: 20 }}
       styles={{
         main: { background: brand.background },
         navbar: {
@@ -86,13 +86,13 @@ export function WorkspaceLayout({
         header: { borderColor: brand.border, background: brand.surface },
       }}
     >
-      <AppShell.Navbar p={20} aria-label="Workspace navigation" tabIndex={0}>
+      <AppShell.Navbar p={16} aria-label="Workspace navigation" tabIndex={0}>
         <Box mih="100%" style={{ display: "flex", flexDirection: "column" }}>
           <Box
             component={Link}
             to="/"
             mt={9}
-            mb={36}
+            mb={20}
             px={8}
             style={{ textDecoration: "none", color: brand.sidebarText }}
           >
@@ -105,7 +105,7 @@ export function WorkspaceLayout({
           </Box>
           <Box px={11} mb={12}>
             <Text size="9px" c={brand.sidebarMuted} fw={600} lts={1.7}>
-              BASECAMP
+              WORKSPACE
             </Text>
           </Box>
           <Stack gap={5}>
@@ -187,72 +187,40 @@ export function WorkspaceLayout({
               />
             </>
           )}
-          <Box mt="auto">
-            <Box
-              p={16}
-              mt={28}
-              mb={25}
-              bg={brand.sidebarPanel}
-              style={{ borderRadius: 6 }}
-            >
-              <Text size="21px" c={brand.sidebarText} ff={brand.serif} lh={1.2}>
-                Everything is better outside.
-              </Text>
-              <Text size="11px" c={brand.sidebarMuted} mt={10} lh={1.7}>
-                Keep things in order. Make more room for the outdoors.
-              </Text>
-              <Menu position="top-start" withinPortal>
-                <Menu.Target>
-                  <Button
-                    mt={14}
-                    size="xs"
-                    fullWidth
-                    variant="light"
-                    color="forest"
-                    leftSection={<IconPlus size={13} />}
-                    styles={{
-                      root: { background: "#48533e", color: brand.sidebarText },
-                    }}
-                  >
-                    Quick add
-                  </Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  {(["time", "expense", "revenue", "asset"] as const).map(
-                    (kind) => (
-                      <Menu.Item
-                        key={kind}
-                        onClick={() => {
-                          onAdd(kind);
-                          close();
-                        }}
-                      >
-                        Add {kind === "time" ? "time entry" : kind}
-                      </Menu.Item>
-                    ),
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-            </Box>
-            <Divider color={brand.sidebarActive} mb={20} />
-            <Group gap={10} px={5}>
-              <Box
-                p={5}
-                bg={brand.sidebarActive}
-                c={brand.sidebarText}
-                style={{ borderRadius: 4 }}
-              >
-                <MountainMark width={24} />
-              </Box>
-              <Box>
-                <Text size="xs" c={brand.sidebarText} fw={500}>
-                  Lándar workspace
-                </Text>
-                <Text size="9px" c={brand.sidebarMuted} mt={3}>
-                  BUSINESS OPERATIONS
-                </Text>
-              </Box>
-            </Group>
+          <Box mt="auto" pt="md">
+            <Menu position="top-start" withinPortal>
+              <Menu.Target>
+                <Button
+                  fullWidth
+                  variant="light"
+                  color="forest"
+                  leftSection={<IconPlus size={14} />}
+                  styles={{
+                    root: {
+                      background: brand.sidebarActive,
+                      color: brand.sidebarText,
+                    },
+                  }}
+                >
+                  Quick add
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {(["time", "expense", "revenue", "asset"] as const).map(
+                  (kind) => (
+                    <Menu.Item
+                      key={kind}
+                      onClick={() => {
+                        onAdd(kind);
+                        close();
+                      }}
+                    >
+                      Add {kind === "time" ? "time entry" : kind}
+                    </Menu.Item>
+                  ),
+                )}
+              </Menu.Dropdown>
+            </Menu>
           </Box>
         </Box>
       </AppShell.Navbar>
@@ -272,7 +240,7 @@ export function WorkspaceLayout({
               size="sm"
             />
             <Text size="xs" c="dimmed" visibleFrom="md">
-              Basecamp{" "}
+              Workspace{" "}
               <Text span c="gray.5" mx={10}>
                 /
               </Text>

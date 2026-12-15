@@ -83,7 +83,7 @@ export const theme = createTheme({
       defaultProps: {
         withBorder: true,
         radius: "md",
-        p: "xl",
+        p: "md",
         bg: brand.surface,
       },
       styles: { root: { borderColor: brand.border } },
@@ -103,7 +103,7 @@ export const theme = createTheme({
           textTransform: "uppercase",
           letterSpacing: ".06em",
         },
-        td: { fontSize: 13, paddingTop: 17, paddingBottom: 17 },
+        td: { fontSize: 13, paddingTop: 11, paddingBottom: 11 },
         tr: { borderColor: "#e9e7de" },
       },
     },

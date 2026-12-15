@@ -12,7 +12,6 @@ import {
   Stack,
   Text,
   TextInput,
-  ThemeIcon,
   Title,
 } from "@mantine/core";
 import {
@@ -33,29 +32,21 @@ import type { BusinessRecord, Kind } from "../hooks/types";
 const content = {
   time: {
     title: "Time tracker",
-    eyebrow: "THE WORK BEHIND THE WORK",
-    description: "Every hour has a part in the bigger picture.",
     singular: "time entry",
     icon: IconClock,
   },
   expense: {
     title: "Expenses",
-    eyebrow: "A CLEARER VIEW OF SPENDING",
-    description: "Track what goes out. Know where things stand.",
     singular: "expense",
     icon: IconReceipt,
   },
   revenue: {
     title: "Revenue",
-    eyebrow: "FROM OPPORTUNITY TO INCOME",
-    description: "Keep projects, payments, and contributions in view.",
     singular: "revenue",
     icon: IconTrendingUp,
   },
   asset: {
     title: "Asset register",
-    eyebrow: "THE TOOLS THAT MAKE IT HAPPEN",
-    description: "A shared home for everything your business owns and uses.",
     singular: "asset",
     icon: IconCube,
   },
@@ -240,18 +231,12 @@ export function RecordsPage({
               },
             ];
   return (
-    <Stack gap={26}>
+    <Stack gap="md">
       <Group justify="space-between" align="flex-end">
         <Box>
-          <Text size="10px" c="forest.7" lts={1.7} fw={600} mb={10}>
-            {meta.eyebrow}
-          </Text>
-          <Title order={1} size={30} lts={-1}>
+          <Title order={1} size={24}>
             {meta.title}
           </Title>
-          <Text size="sm" c="dimmed" mt={7}>
-            {meta.description}
-          </Text>
         </Box>
         <Button
           leftSection={<IconPlus size={16} />}
@@ -260,13 +245,13 @@ export function RecordsPage({
           Add {meta.singular}
         </Button>
       </Group>
-      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
         {cards.map((card) => (
           <StatCard key={card.label} {...card} icon={meta.icon} />
         ))}
       </SimpleGrid>
       <Paper p={0}>
-        <Group p="xl" justify="space-between">
+        <Group p="md" justify="space-between">
           <Group gap={10}>
             <Text fw={600}>
               All{" "}
@@ -292,7 +277,7 @@ export function RecordsPage({
             Export CSV
           </Button>
         </Group>
-        <Group px="xl" pb="lg" gap="sm" align="flex-end">
+        <Group px="md" pb="lg" gap="sm" align="flex-end">
           <TextInput
             aria-label="Search records"
             placeholder="Search records…"
@@ -346,13 +331,13 @@ export function RecordsPage({
           />
         </Group>
         {state.recordsQuery.isPending ? (
-          <Stack p="xl">
+          <Stack p="md">
             {[1, 2, 3].map((index) => (
               <Skeleton height={50} key={index} />
             ))}
           </Stack>
         ) : state.recordsQuery.error ? (
-          <Alert color="red" m="xl" title="Could not load records">
+          <Alert color="red" m="md" title="Could not load records">
             {state.recordsQuery.error.message}
             <Button
               variant="subtle"
@@ -362,7 +347,7 @@ export function RecordsPage({
             </Button>
           </Alert>
         ) : state.filtered.length ? (
-          <Box px="xl">
+          <Box px="md">
             <RecordTable
               records={state.visible}
               kind={kind}
@@ -370,20 +355,17 @@ export function RecordsPage({
             />
           </Box>
         ) : (
-          <Center py={65}>
+          <Center py={24}>
             <Stack align="center" gap="sm">
-              <ThemeIcon size={55} radius="xl" variant="light" color="forest">
-                <meta.icon size={25} stroke={1.4} />
-              </ThemeIcon>
-              <Text fw={500} mt="sm">
+              <Text fw={500}>
                 {state.records.length
                   ? "No matching records"
-                  : `Your ${meta.title.toLowerCase()} starts here`}
+                  : "No records yet"}
               </Text>
               <Text size="sm" c="dimmed" ta="center" maw={350}>
                 {state.records.length
                   ? "Try a different search or clear your filters."
-                  : `Add your first ${meta.singular} to bring this part of your business into focus.`}
+                  : "Add a record to start tracking."}
               </Text>
               <Button
                 mt="sm"
@@ -401,7 +383,7 @@ export function RecordsPage({
         )}
         <Group
           justify="space-between"
-          px="xl"
+          px="md"
           py="lg"
           style={{ borderTop: "1px solid #e2e1d7" }}
         >
@@ -418,12 +400,11 @@ export function RecordsPage({
           />
         </Group>
       </Paper>
-      <Text size="xs" c="dimmed">
-        {kind === "asset"
-          ? "Asset prices and market values are totals per row across all units."
-          : "A shared workspace. All members can view and edit business records."}
-        {kind === "expense" && " Admins manage reimbursement decisions."}
-      </Text>
+      {kind === "asset" && (
+        <Text size="xs" c="dimmed">
+          Asset values are totals per row across all units.
+        </Text>
+      )}
     </Stack>
   );
 }

@@ -12,7 +12,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { IconArrowRight, IconLock } from "@tabler/icons-react";
+import { IconArrowRight } from "@tabler/icons-react";
 import { MountainMark } from "../components/MountainMark";
 import { useLoginForm } from "../hooks/useLoginForm";
 import type { UserInput } from "../hooks/types";
@@ -59,9 +59,6 @@ export function LoginPage({
             </Text>
           </Group>
           <Box mt={60} mb={{ base: 0, md: 30 }}>
-            <Text size="10px" lts={2.4} fw={600} mb={20}>
-              TRAILS. COMMUNITY. EVERYTHING IN BETWEEN.
-            </Text>
             <Title
               order={1}
               size="clamp(42px, 5vw, 76px)"
@@ -73,20 +70,7 @@ export function LoginPage({
               <br />
               better outside.
             </Title>
-            <Text
-              ff={brand.serif}
-              size="21px"
-              lh={1.4}
-              mt={24}
-              maw={340}
-              c="#eeede4"
-            >
-              The work behind the days outside.
-            </Text>
           </Box>
-          <Text size="10px" lts={1.8} mt={30}>
-            LÁNDAR / BUSINESS OPERATIONS
-          </Text>
         </Stack>
       </BackgroundImage>
       <Stack
@@ -95,24 +79,14 @@ export function LoginPage({
         mih={{ base: 520, md: "100dvh" }}
       >
         <Box w="100%" maw={410} mx="auto">
-          <Text size="10px" c={brand.ember} lts={2} fw={700} mb={18}>
-            YOUR SHARED BASECAMP
-          </Text>
-          <Title order={2} size={36} lts={-1} lh={1.1}>
-            {setup ? "Start something good." : "Welcome back."}
+          <Title order={2} size={28} mb="lg">
+            {setup ? "Workspace setup" : "Sign in"}
           </Title>
-          <Text
-            c="dimmed"
-            ff={brand.serif}
-            size="19px"
-            lh={1.5}
-            mt={12}
-            mb={32}
-          >
-            {setup
-              ? "Create your first administrator account to open your Lándar workspace."
-              : "A clear space for the people, time, and resources that bring it all together."}
-          </Text>
+          {setup && (
+            <Text c="dimmed" size="sm" mb="lg">
+              Create the first administrator account.
+            </Text>
+          )}
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -168,24 +142,6 @@ export function LoginPage({
               </Button>
             </Stack>
           </form>
-          <Group gap={7} mt={22} justify="center">
-            <IconLock size={13} color={brand.muted} />
-            <Text size="xs" c="dimmed">
-              A private space for your team.
-            </Text>
-          </Group>
-          <Group
-            gap={10}
-            mt={46}
-            pt={22}
-            style={{ borderTop: `1px solid ${brand.border}` }}
-            c={brand.muted}
-          >
-            <MountainMark width={30} />
-            <Text size="10px" lts={1.3}>
-              GROUNDED IN THE GOOD STUFF.
-            </Text>
-          </Group>
         </Box>
       </Stack>
     </SimpleGrid>
