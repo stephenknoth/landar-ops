@@ -150,14 +150,28 @@ logs:
 	fi
 	tail -n 100 -f "$$RUN_DIR/landar.log"
 
-check:
+check-frontend:
+	@cd "$$PROJECT_DIR/frontend"
+	"$$NPM" run lint -- --fix
+	"$$NPM" run type-check
+	"$$NPM" test -- --reporter=dot
+
+check-backend:
 	@cd "$$PROJECT_DIR/backend"
 	"$$UV" run ruff check . --fix
 	"$$UV" run mypy .
 	"$$UV" run pytest
-	cd "$$PROJECT_DIR/frontend"
+	cd "$$PROJECT_DIR"
+	for script in deploy/*.sh; do bash -n "$$script"; done
+
+check:
+	@cd "$$PROJECT_DIR/frontend"
 	"$$NPM" run lint -- --fix
 	"$$NPM" run type-check
-	"$$NPM" test
+	"$$NPM" test -- --reporter=dot
+	@cd "$$PROJECT_DIR/backend"
+	"$$UV" run ruff check . --fix
+	"$$UV" run mypy .
+	"$$UV" run pytest
 	cd "$$PROJECT_DIR"
 	for script in deploy/*.sh; do bash -n "$$script"; done

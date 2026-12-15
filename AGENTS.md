@@ -18,9 +18,9 @@ Always use `uv` for Python dependency management and script execution. Do NOT us
 | **Install Deps** | `uv pip install -r requirements.txt` | `npm install` |
 | **Add Package** | `uv add <package>` | `npm install <package>` |
 | **Dev Server** | `uv run uvicorn app.main:app --reload --port 8000` | `npm run dev` |
-| **Lint / Format**| `uv run ruff check . --fix` | `npm run lint -- --fix` |
+| **Lint / Format**| `make check-frontend` and `make check-backend` |
 | **Type Check**   | `uv run mypy .` | `npm run type-check` (or `npx tsc --noEmit`) |
-| **Run Tests**    | `uv run pytest` | `npm test` |
+| **Run Tests**    | `make check`
 
 ---
 
@@ -84,6 +84,9 @@ Agents must respect this monorepo layout and place new files strictly inside the
 
 Before reporting a task as complete, agents MUST run the following pipeline locally to verify changes:
 
+** When running tests, filter for ONLY failing tests **
+
 1. **Format & Lint:** Run `uv run ruff check . --fix` and `npm run lint -- --fix` to verify style conformances.
-2. **Type Invariance:** Run `uv run mypy .` and `npm run type-check` to guarantee complete type-safety across boundaries.
-3. **Regression Tests:** Execute `uv run pytest` and ensure all backend and frontend unit tests pass successfully.
+2. **Regression Tests:** Execute `uv run pytest` and ensure all backend and frontend unit tests pass successfully.
+
+@RTK.md
