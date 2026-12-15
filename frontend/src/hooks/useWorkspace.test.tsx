@@ -5,8 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkspace } from "./useWorkspace";
 import { useRecordEditor } from "./useRecordEditor";
 import { useDashboard } from "./useDashboard";
+import { useRecordList } from "./useRecordList";
+import { exportCsv } from "./format";
 import type {
   BusinessRecord,
+  DropdownCatalog,
   ExpenseEntry,
   PaymentMethod,
   Summary,
@@ -32,6 +35,111 @@ const emptySummary: Summary = {
   pending_reimbursements: 0,
   contributions: [],
 };
+const emptyDropdowns: DropdownCatalog = { revision: 0, lists: [] };
+
+const dropdownCatalog: DropdownCatalog = {
+  revision: 7,
+  lists: [
+    {
+      id: 1,
+      name: "Departments",
+      active: true,
+      revision: 2,
+      updated_at: "2026-12-15T12:00:00Z",
+      options: [
+        {
+          id: 11,
+          value: "Operations",
+          label: "Business Operations",
+          active: false,
+          sort_order: 0,
+        },
+        {
+          id: 12,
+          value: "Marketing",
+          label: "Marketing",
+          active: true,
+          sort_order: 1,
+        },
+      ],
+      assignments: [
+        {
+          id: 31,
+          kind: "expense",
+          label: "Department",
+          field_key: "custom_department",
+          target_field: null,
+          required: true,
+          active: true,
+          sort_order: 0,
+        },
+        {
+          id: 32,
+          kind: "revenue",
+          label: "Department",
+          field_key: "custom_department",
+          target_field: null,
+          required: false,
+          active: true,
+          sort_order: 0,
+        },
+      ],
+    },
+    {
+      id: 2,
+      name: "Expense categories",
+      active: true,
+      revision: 1,
+      updated_at: "2026-12-15T12:00:00Z",
+      options: [
+        {
+          id: 21,
+          value: "Equipment",
+          label: "Supplies",
+          active: true,
+          sort_order: 0,
+        },
+      ],
+      assignments: [
+        {
+          id: 41,
+          kind: "expense",
+          label: "Category",
+          field_key: "category",
+          target_field: "category",
+          required: true,
+          active: true,
+          sort_order: 0,
+        },
+      ],
+    },
+  ],
+};
+const dropdownRecord: BusinessRecord = {
+  id: 11,
+  created_by: 1,
+  updated_by: 1,
+  updated_at: "2026-12-15T12:00:00Z",
+  revision: 1,
+  source: "Application",
+  dropdown_values: { "31": 11 },
+  data: {
+    kind: "expense",
+    date: "2026-12-14",
+    paid_by: "Annalou",
+    vendor: "Supplier",
+    category: "Legacy equipment",
+    project: "",
+    description: "",
+    amount: "25.10",
+    payment_method_id: null,
+    payment_source: "Business",
+    financial_treatment: "Business Expense",
+    reimbursement_status: "Not applicable",
+    receipt_link: "",
+    notes: "",
+  },
+};
 
 function testProvider() {
   const client = new QueryClient({
@@ -46,6 +154,7 @@ function testProvider() {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("shared record flows", () => {
@@ -77,6 +186,7 @@ describe("shared record flows", () => {
       revision: 1,
       updated_at: `${entry.date}T12:00:00Z`,
       source: "Application",
+      dropdown_values: {},
       data: {
         kind: "revenue",
         date: entry.date,
@@ -143,6 +253,7 @@ describe("shared record flows", () => {
       revision: 1,
       source: "Application",
       updated_at: "2026-12-14T12:00:00Z",
+      dropdown_values: {},
     };
     let saved = false;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -182,6 +293,7 @@ describe("shared record flows", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/dropdowns") return Response.json(emptyDropdowns);
         if (init?.method === "PUT")
           return Response.json(
             {
@@ -212,6 +324,7 @@ describe("shared record flows", () => {
       revision: 1,
       source: "Application",
       updated_at: "2026-12-14T12:00:00Z",
+      dropdown_values: {},
     };
     const onClose = vi.fn();
     const { wrapper, client } = testProvider();
@@ -219,6 +332,7 @@ describe("shared record flows", () => {
       () => useRecordEditor({ kind: "time", record }, user, onClose),
       { wrapper },
     );
+    await waitFor(() => expect(result.current.dropdowns.isSuccess).toBe(true));
     act(() => result.current.setField("notes", "My unsaved update"));
     await act(async () => {
       await expect(result.current.submit()).rejects.toThrow(
@@ -380,6 +494,7 @@ describe("payment methods on expenses", () => {
       revision: 1,
       source: "Application",
       updated_at: "2026-12-14T12:00:00Z",
+      dropdown_values: {},
       data: {
         kind: "expense",
         date: "2026-12-14",
@@ -420,6 +535,187 @@ describe("payment methods on expenses", () => {
       payment_method_id: 1,
       notes: "Updated historical expense",
     });
+    client.clear();
+  });
+});
+
+describe("administrator-defined dropdowns", () => {
+  it("renders area-specific choices and saves permanent option identifiers with configuration revision", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/dropdowns") return Response.json(dropdownCatalog);
+      if (url.startsWith("/api/summary")) return Response.json(emptySummary);
+      if (url === "/api/payment-methods") return Response.json([]);
+      if (init?.method === "POST") {
+        const input = JSON.parse(String(init.body)) as {
+          data: ExpenseEntry;
+          dropdown_values: Record<string, number>;
+        };
+        return Response.json({
+          ...dropdownRecord,
+          id: 30,
+          data: input.data,
+          dropdown_values: input.dropdown_values,
+        });
+      }
+      return Response.json([dropdownRecord]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { wrapper, client } = testProvider();
+    const onClose = vi.fn();
+    const { result } = renderHook(
+      () => useRecordEditor({ kind: "expense" }, user, onClose),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.dropdowns.isSuccess).toBe(true));
+    expect(
+      result.current.customFields.map((field) => field.assignment.id),
+    ).toEqual([31]);
+    expect(
+      result.current.customFields[0].options.map((option) => option.value),
+    ).toEqual(["12"]);
+    act(() => {
+      result.current.setField("vendor", "Supplier");
+      result.current.setField("category", "Equipment");
+      result.current.setField("amount", "25.10");
+      result.current.setDropdownValue("31", "12");
+    });
+    await act(async () => {
+      await result.current.submit();
+    });
+    const request = fetchMock.mock.calls.find(
+      ([url, options]) => url === "/api/records" && options?.method === "POST",
+    );
+    expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
+      data: { category: "Equipment" },
+      dropdown_values: { "31": 12 },
+      dropdown_revision: 7,
+    });
+    expect(onClose).toHaveBeenCalledOnce();
+    client.clear();
+  });
+
+  it("retains archived selections and legacy text, grandfathers missing required values, and tracks unsaved dropdown changes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url === "/api/dropdowns"
+            ? dropdownCatalog
+            : url.startsWith("/api/summary")
+              ? emptySummary
+              : url === "/api/payment-methods"
+                ? []
+                : [dropdownRecord],
+        ),
+      ),
+    );
+    const { wrapper, client } = testProvider();
+    const onClose = vi.fn();
+    const { result, unmount } = renderHook(
+      () =>
+        useRecordEditor(
+          { kind: "expense", record: dropdownRecord },
+          user,
+          onClose,
+        ),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.dropdowns.isSuccess).toBe(true));
+    expect(result.current.customFields[0].options).toContainEqual({
+      value: "11",
+      label: "Business Operations (archived)",
+      disabled: false,
+    });
+    expect(result.current.boundFields[0].options).toContainEqual({
+      value: "Legacy equipment",
+      label: "Legacy equipment (previous value)",
+      disabled: false,
+    });
+    act(() => result.current.setDropdownValue("31", "12"));
+    act(() => result.current.close());
+    expect(result.current.confirmDiscard).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dropdownRecord.dropdown_values).toEqual({ "31": 11 });
+    unmount();
+    const legacy = renderHook(
+      () =>
+        useRecordEditor(
+          {
+            kind: "expense",
+            record: { ...dropdownRecord, dropdown_values: {} },
+          },
+          user,
+          vi.fn(),
+        ),
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(legacy.result.current.dropdowns.isSuccess).toBe(true),
+    );
+    expect(legacy.result.current.customFields[0].required).toBe(false);
+    client.clear();
+  });
+
+  it("searches renamed choices, filters unassigned selections, and exports readable formula-safe dropdown values", async () => {
+    const records = [
+      dropdownRecord,
+      { ...dropdownRecord, id: 12, dropdown_values: {} },
+      { ...dropdownRecord, id: 13, dropdown_values: { "31": 12 } },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url === "/api/dropdowns"
+            ? dropdownCatalog
+            : url.startsWith("/api/summary")
+              ? emptySummary
+              : url === "/api/payment-methods"
+                ? []
+                : records,
+        ),
+      ),
+    );
+    const { wrapper, client } = testProvider();
+    const { result } = renderHook(() => useRecordList("expense"), { wrapper });
+    await waitFor(() =>
+      expect(
+        result.current.dropdowns.isSuccess &&
+          result.current.recordsQuery.isSuccess,
+      ).toBe(true),
+    );
+    act(() => result.current.setSearch("Business operations"));
+    expect(result.current.filtered.map((record) => record.id)).toEqual([11]);
+    act(() => {
+      result.current.setSearch("");
+      result.current.setDropdownFilter("31", "unassigned");
+    });
+    expect(result.current.filtered.map((record) => record.id)).toEqual([12]);
+    act(() => result.current.setDropdownFilter("31", "12"));
+    expect(result.current.filtered.map((record) => record.id)).toEqual([13]);
+    let downloaded: Blob | undefined;
+    vi.stubGlobal("URL", {
+      createObjectURL: (value: Blob) => {
+        downloaded = value;
+        return "blob:test";
+      },
+      revokeObjectURL: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+      () => undefined,
+    );
+    const renamed = structuredClone(dropdownCatalog);
+    renamed.lists[0].options[1].label = "=2+2";
+    exportCsv(result.current.filtered, "dropdown-records", [], renamed);
+    expect(downloaded).toBeDefined();
+    const exported = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(downloaded!);
+    });
+    expect(exported).toContain('"dropdown_custom_department"');
+    expect(exported).toContain('"\'=2+2"');
     client.clear();
   });
 });

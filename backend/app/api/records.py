@@ -12,10 +12,12 @@ from app.models.schemas import (
     Kind,
     Message,
     Record,
+    RecordCreate,
     RecordUpdate,
     Summary,
     User,
 )
+from app.services.dropdowns import read_dropdown_values, save_record_dropdowns
 from app.services.operations import audit, read_record, summarize
 
 router = APIRouter(prefix="/api", tags=["Operations"])
@@ -25,15 +27,20 @@ router = APIRouter(prefix="/api", tags=["Operations"])
 def list_records(kind: Kind | None = None, user: User = Depends(current_user)) -> list[Record]:
     """Return all shared business records, optionally filtered by domain."""
     with connect() as db:
+        db.execute("BEGIN")
+        dropdown_values = read_dropdown_values(db)
         rows = db.execute(
             "SELECT * FROM records WHERE (? IS NULL OR kind = ?) ORDER BY id DESC", (kind, kind)
         )
-        return [read_record(row) for row in rows]
+        return [read_record(row, dropdown_values.get(row["id"])) for row in rows]
 
 
 @router.post("/records", status_code=201)
-def create_record(data: Entry = Body(), user: User = Depends(current_user)) -> Record:
+def create_record(
+    payload: RecordCreate | Entry = Body(), user: User = Depends(current_user)
+) -> Record:
     """Create an attributed record and enforce administrator approval authority."""
+    data = payload.data if isinstance(payload, RecordCreate) else payload
     if (
         isinstance(data, ExpenseEntry)
         and user.role != "admin"
@@ -62,9 +69,19 @@ def create_record(data: Entry = Body(), user: User = Depends(current_user)) -> R
                 user.id,
             ),
         )
+        assert cursor.lastrowid is not None
+        save_record_dropdowns(
+            db,
+            cursor.lastrowid,
+            data,
+            payload.dropdown_values if isinstance(payload, RecordCreate) else None,
+            payload.dropdown_revision if isinstance(payload, RecordCreate) else None,
+            user,
+        )
         audit(db, user, f"{data.kind.title()} record created", f"Record #{cursor.lastrowid}")
         return read_record(
-            db.execute("SELECT * FROM records WHERE id = ?", (cursor.lastrowid,)).fetchone()
+            db.execute("SELECT * FROM records WHERE id = ?", (cursor.lastrowid,)).fetchone(),
+            read_dropdown_values(db, cursor.lastrowid).get(cursor.lastrowid),
         )
 
 
@@ -78,7 +95,7 @@ def update_record(
         row = db.execute("SELECT * FROM records WHERE id = ?", (record_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Record not found.")
-        old = read_record(row)
+        old = read_record(row, read_dropdown_values(db, record_id).get(record_id))
         if old.revision != payload.revision:
             raise HTTPException(
                 409, "This record was changed by another user. Refresh and try again."
@@ -115,6 +132,9 @@ def update_record(
                     raise HTTPException(
                         403, "An administrator must change an approved, paid or rejected expense."
                     )
+        save_record_dropdowns(
+            db, record_id, data, payload.dropdown_values, payload.dropdown_revision, user, old
+        )
         db.execute(
             "UPDATE records SET payload = ?, updated_by = ?, revision = revision + 1, "
             "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
@@ -122,7 +142,8 @@ def update_record(
         )
         audit(db, user, f"{data.kind.title()} record updated", f"Record #{record_id}")
         return read_record(
-            db.execute("SELECT * FROM records WHERE id = ?", (record_id,)).fetchone()
+            db.execute("SELECT * FROM records WHERE id = ?", (record_id,)).fetchone(),
+            read_dropdown_values(db, record_id).get(record_id),
         )
 
 

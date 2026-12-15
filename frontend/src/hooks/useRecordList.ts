@@ -1,12 +1,16 @@
 import { useMemo, useState } from "react";
 import { useWorkspace } from "./useWorkspace";
 import type { Kind } from "./types";
+import { assignedDropdowns, dropdownDisplayValues } from "./dropdowns";
 
 export function useRecordList(kind?: Kind) {
   const workspace = useWorkspace();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [method, setMethod] = useState<string | null>(null);
+  const [dropdownFilters, setDropdownFilters] = useState<
+    Record<string, string | null>
+  >({});
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [page, setPage] = useState(1);
@@ -18,19 +22,47 @@ export function useRecordList(kind?: Kind) {
       ),
     [workspace.records.data, kind],
   );
+  const assignments = kind
+    ? assignedDropdowns(workspace.dropdowns.data, kind)
+    : [];
+  const categoryLabels = new Map(
+    records.flatMap((record) =>
+      dropdownDisplayValues(record, workspace.dropdowns.data)
+        .filter((field) => field.assignment.target_field)
+        .map((field) => [field.value, field.label] as const),
+    ),
+  );
+  const filterFields = assignments.filter(
+    ({ dropdown, assignment }) =>
+      !assignment.target_field &&
+      ((dropdown.active && assignment.active) ||
+        records.some(
+          (record) =>
+            record.dropdown_values?.[String(assignment.id)] !== undefined,
+        )),
+  );
   const categories = [
     ...new Set(
       records.map(({ data }) =>
         data.kind === "revenue" ? data.revenue_stream : data.category,
       ),
     ),
-  ].sort();
+  ]
+    .sort()
+    .map((value) => ({
+      value,
+      label: categoryLabels.get(value) ?? value,
+    }));
   const filtered = records
-    .filter(({ data }) => {
+    .filter((record) => {
+      const { data } = record;
       const date = data.kind === "asset" ? data.purchase_date : data.date;
       return (
         [
           ...Object.values(data),
+          ...dropdownDisplayValues(record, workspace.dropdowns.data).map(
+            (field) => field.label,
+          ),
           data.kind === "expense"
             ? (workspace.paymentMethods.data?.find(
                 (item) => item.id === data.payment_method_id,
@@ -47,6 +79,13 @@ export function useRecordList(kind?: Kind) {
             (method === "unassigned"
               ? data.payment_method_id == null
               : String(data.payment_method_id) === method))) &&
+        Object.entries(dropdownFilters).every(
+          ([assignmentId, value]) =>
+            !value ||
+            (value === "unassigned"
+              ? record.dropdown_values?.[assignmentId] === undefined
+              : String(record.dropdown_values?.[assignmentId] ?? "") === value),
+        ) &&
         (!start || date >= start) &&
         (!end || date <= end)
       );
@@ -70,6 +109,7 @@ export function useRecordList(kind?: Kind) {
     setSearch("");
     setCategory(null);
     setMethod(null);
+    setDropdownFilters({});
     setStart("");
     setEnd("");
     setPage(1);
@@ -85,6 +125,15 @@ export function useRecordList(kind?: Kind) {
     category,
     setCategory,
     method,
+    dropdownFilters,
+    filterFields,
+    setDropdownFilter: (assignmentId: string, value: string | null) => {
+      setDropdownFilters((previous) => ({
+        ...previous,
+        [assignmentId]: value,
+      }));
+      setPage(1);
+    },
     setMethod,
     start,
     setStart,

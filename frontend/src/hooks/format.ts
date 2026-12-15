@@ -1,4 +1,5 @@
-import type { BusinessRecord, PaymentMethod } from "./types";
+import type { BusinessRecord, DropdownCatalog, PaymentMethod } from "./types";
+import { assignedDropdowns, dropdownDisplayValues } from "./dropdowns";
 
 export function money(value: string | number): string {
   return new Intl.NumberFormat("en-US", {
@@ -20,11 +21,20 @@ export function localDate(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export function recordTitle(record: BusinessRecord): string {
+export function recordTitle(
+  record: BusinessRecord,
+  dropdowns?: DropdownCatalog,
+): string {
   const data = record.data;
   switch (data.kind) {
     case "time":
-      return data.description || data.category;
+      return (
+        data.description ||
+        dropdownDisplayValues(record, dropdowns).find(
+          (field) => field.assignment.target_field === "category",
+        )?.label ||
+        data.category
+      );
     case "expense":
       return data.vendor;
     case "revenue":
@@ -52,36 +62,54 @@ export function exportCsv(
   records: BusinessRecord[],
   filename: string,
   paymentMethods: PaymentMethod[] = [],
+  dropdowns?: DropdownCatalog,
 ): void {
   if (!records.length) return;
-  const exported = records.map(({ data }) => ({
-    ...data,
-    ...(data.kind === "expense"
-      ? {
-          payment_method: data.payment_method_id
-            ? (paymentMethods.find(
-                (method) => method.id === data.payment_method_id,
-              )?.name ?? `Method #${data.payment_method_id}`)
-            : "",
-        }
-      : {}),
-    ...(data.kind === "time"
-      ? {
-          time_contribution_value: (
-            Number(data.hours) * Number(data.hourly_rate)
-          ).toFixed(2),
-        }
-      : {}),
-    ...(data.kind === "revenue"
-      ? {
-          project_contribution: (
-            Number(data.amount_received) -
-            Number(data.direct_expenses) -
-            Number(data.member_compensation)
-          ).toFixed(2),
-        }
-      : {}),
-  }));
+  const exported = records.map((record) => {
+    const { data } = record;
+    const selections = dropdownDisplayValues(record, dropdowns);
+    return {
+      ...data,
+      ...Object.fromEntries(
+        assignedDropdowns(dropdowns, data.kind)
+          .filter(
+            ({ dropdown, assignment }) =>
+              (dropdown.active && assignment.active) ||
+              selections.some((field) => field.assignment.id === assignment.id),
+          )
+          .map(({ assignment }) => [
+            `dropdown_${assignment.target_field ?? assignment.field_key}`,
+            selections.find((field) => field.assignment.id === assignment.id)
+              ?.label ?? "",
+          ]),
+      ),
+      ...(data.kind === "expense"
+        ? {
+            payment_method: data.payment_method_id
+              ? (paymentMethods.find(
+                  (method) => method.id === data.payment_method_id,
+                )?.name ?? `Method #${data.payment_method_id}`)
+              : "",
+          }
+        : {}),
+      ...(data.kind === "time"
+        ? {
+            time_contribution_value: (
+              Number(data.hours) * Number(data.hourly_rate)
+            ).toFixed(2),
+          }
+        : {}),
+      ...(data.kind === "revenue"
+        ? {
+            project_contribution: (
+              Number(data.amount_received) -
+              Number(data.direct_expenses) -
+              Number(data.member_compensation)
+            ).toFixed(2),
+          }
+        : {}),
+    };
+  });
   const keys = [...new Set(exported.flatMap((data) => Object.keys(data)))];
   const rows: unknown[][] = [
     keys,

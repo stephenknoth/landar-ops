@@ -17,6 +17,7 @@ import {
 import {
   IconAdjustments,
   IconCreditCard,
+  IconListDetails,
   IconArrowUpRight,
   IconHistory,
   IconPlus,
@@ -28,6 +29,7 @@ import { useAdmin } from "../hooks/useAdmin";
 import { useAdminPage } from "../hooks/useAdminPage";
 import { UserEditor } from "../components/UserEditor";
 import { PaymentMethodsPanel } from "../components/PaymentMethodsPanel";
+import { DropdownsPanel } from "../components/DropdownsPanel";
 import type { User } from "../hooks/types";
 
 export function AdminPage({ user }: { user: User }) {
@@ -65,6 +67,12 @@ export function AdminPage({ user }: { user: User }) {
             leftSection={<IconCreditCard size={16} />}
           >
             Payment methods
+          </Tabs.Tab>
+          <Tabs.Tab
+            value="dropdowns"
+            leftSection={<IconListDetails size={16} />}
+          >
+            Dropdown lists
           </Tabs.Tab>
           <Tabs.Tab value="activity" leftSection={<IconHistory size={16} />}>
             Activity history
@@ -196,6 +204,9 @@ export function AdminPage({ user }: { user: User }) {
         </Tabs.Panel>
         <Tabs.Panel value="payment-methods">
           <PaymentMethodsPanel />
+        </Tabs.Panel>
+        <Tabs.Panel value="dropdowns">
+          <DropdownsPanel />
         </Tabs.Panel>
         <Tabs.Panel value="activity">
           <Paper>

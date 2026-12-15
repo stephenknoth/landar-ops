@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { localDate } from "./format";
 import { useWorkspace } from "./useWorkspace";
+import { assignedDropdowns } from "./dropdowns";
 import type { EditorState, Entry, Kind, User } from "./types";
 
 type EntryKey<T = Entry> = T extends Entry ? keyof T : never;
@@ -231,14 +232,81 @@ export function useRecordEditor(
   user: User,
   onClose: () => void,
 ) {
-  const { save, remove, records, paymentMethods } = useWorkspace();
+  const { save, remove, records, paymentMethods, dropdowns } = useWorkspace();
   const [draft, setDraft] = useState<Entry>(
     () => state.record?.data ?? initialEntry(state.kind, user),
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [initial] = useState(() => JSON.stringify(draft));
-  const dirty = JSON.stringify(draft) !== initial;
+  const [dropdownValues, setDropdownValues] = useState<
+    Record<string, number | null>
+  >(() => ({ ...state.record?.dropdown_values }));
+  const [initial] = useState(() => JSON.stringify({ draft, dropdownValues }));
+  const dirty = JSON.stringify({ draft, dropdownValues }) !== initial;
+  const assignments = assignedDropdowns(dropdowns.data, state.kind);
+  const boundFields = assignments
+    .filter(
+      ({ dropdown, assignment }) =>
+        dropdown.active && assignment.active && assignment.target_field,
+    )
+    .map(({ dropdown, assignment }) => {
+      const original = String(
+        Object.entries(state.record?.data ?? {}).find(
+          ([key]) => key === assignment.target_field,
+        )?.[1] ?? "",
+      );
+      const current = String(
+        Object.entries(draft).find(
+          ([key]) => key === assignment.target_field,
+        )?.[1] ?? "",
+      );
+      const options = dropdown.options
+        .filter(
+          (option) =>
+            option.active ||
+            option.value === original ||
+            option.value === current,
+        )
+        .map((option) => ({
+          value: option.value,
+          label: option.label + (option.active ? "" : " (archived)"),
+          disabled: !option.active && option.value !== original,
+        }));
+      if (original && !options.some((option) => option.value === original))
+        options.push({
+          value: original,
+          label: original + " (previous value)",
+          disabled: false,
+        });
+      return { assignment, options };
+    });
+  const customFields = assignments
+    .filter(
+      ({ dropdown, assignment }) =>
+        !assignment.target_field &&
+        ((dropdown.active && assignment.active) ||
+          state.record?.dropdown_values?.[String(assignment.id)] !== undefined),
+    )
+    .map(({ dropdown, assignment }) => {
+      const original = state.record?.dropdown_values?.[String(assignment.id)];
+      const current = dropdownValues[String(assignment.id)];
+      return {
+        assignment,
+        active: dropdown.active && assignment.active,
+        required:
+          assignment.required && (!state.record || original !== undefined),
+        options: dropdown.options
+          .filter(
+            (option) =>
+              option.active || option.id === original || option.id === current,
+          )
+          .map((option) => ({
+            value: String(option.id),
+            label: option.label + (option.active ? "" : " (archived)"),
+            disabled: !option.active && option.id !== original,
+          })),
+      };
+    });
   const protectedExpense =
     user.role !== "admin" &&
     state.record?.data.kind === "expense" &&
@@ -333,7 +401,14 @@ export function useRecordEditor(
     save.reset();
   };
   const submit = async () => {
-    await save.mutateAsync({ data: draft, record: state.record });
+    if (dropdowns.isPending || dropdowns.error)
+      throw new Error("Load dropdown settings before saving.");
+    await save.mutateAsync({
+      data: draft,
+      record: state.record,
+      dropdownValues,
+      dropdownRevision: dropdowns.data.revision,
+    });
     onClose();
   };
   const deleteRecord = async () => {
@@ -348,6 +423,17 @@ export function useRecordEditor(
   };
   return {
     draft,
+    dropdowns,
+    dropdownValues,
+    boundFields,
+    customFields,
+    setDropdownValue: (assignmentId: string, value: string | null) => {
+      setDropdownValues((previous) => ({
+        ...previous,
+        [assignmentId]: value ? Number(value) : null,
+      }));
+      save.reset();
+    },
     setField,
     save,
     remove,

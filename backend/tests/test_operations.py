@@ -1,5 +1,6 @@
 """Regression coverage for shared records, account access and workbook arithmetic."""
 
+import json
 from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
@@ -8,8 +9,21 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import TypeAdapter
 
+from app.core.database import connect, initialize
 from app.main import app
-from app.models.schemas import AuditEntry, ExpenseEntry, PaymentMethod, Record, Summary, User
+from app.models.schemas import (
+    AuditEntry,
+    DropdownAssignmentInput,
+    DropdownCatalog,
+    DropdownList,
+    DropdownListUpdate,
+    DropdownOptionInput,
+    ExpenseEntry,
+    PaymentMethod,
+    Record,
+    Summary,
+    User,
+)
 
 
 @pytest.fixture
@@ -581,3 +595,470 @@ def test_inactive_methods_preserve_history_and_block_new_assignments(admin: Test
     assert isinstance(legacy.data, ExpenseEntry) and legacy.data.payment_method_id is None
     audit = TypeAdapter(list[AuditEntry]).validate_python(admin.get("/api/admin/audit").json())
     assert any(item.action == "Payment method deactivated" for item in audit)
+
+
+@pytest.fixture
+def department(admin: TestClient) -> DropdownList:
+    """Create one reusable list with two independently assigned fields."""
+    response = admin.post(
+        "/api/admin/dropdowns",
+        json={
+            "name": "Department",
+            "options": [{"label": "Operations"}, {"label": "Marketing"}],
+            "assignments": [
+                {"kind": "expense", "label": "Department", "required": True},
+                {"kind": "revenue", "label": "Department"},
+            ],
+        },
+    )
+    assert response.status_code == 201, response.text
+    return DropdownList.model_validate(response.json())
+
+
+@pytest.fixture
+def example_expense() -> ExpenseEntry:
+    """Provide a pending expense for selection and approval workflows."""
+    return ExpenseEntry.model_validate(
+        {
+            "kind": "expense",
+            "date": "2026-12-14",
+            "paid_by": "Annalou",
+            "vendor": "Print shop",
+            "category": "Marketing",
+            "amount": "25.00",
+            "payment_source": "Personal",
+            "financial_treatment": "Reimbursement",
+            "reimbursement_status": "Pending",
+        }
+    )
+
+
+def dropdown_update(dropdown: DropdownList) -> DropdownListUpdate:
+    """Keep immutable identities when editing a list through its typed contract."""
+    return DropdownListUpdate(
+        name=dropdown.name,
+        active=dropdown.active,
+        revision=dropdown.revision,
+        options=[
+            DropdownOptionInput.model_validate(option.model_dump(exclude={"value"}))
+            for option in dropdown.options
+        ],
+        assignments=[
+            DropdownAssignmentInput.model_validate(assignment.model_dump())
+            for assignment in dropdown.assignments
+        ],
+    )
+
+
+def test_dropdown_creation_is_audited_and_invalid_edits_roll_back(
+    admin: TestClient,
+    department: DropdownList,
+) -> None:
+    """Retain attributable creation history and avoid audit events for rolled-back writes."""
+    events = TypeAdapter(list[AuditEntry]).validate_python(admin.get("/api/admin/audit").json())
+    creation = next(event for event in events if event.action == "Dropdown list created")
+    assert "admin@example.com" in creation.actor
+    assert f"Dropdown #{department.id}" in creation.target and "Department" in creation.target
+    assert any(event.action == "Dropdown field assigned" for event in events)
+    before = admin.get("/api/dropdowns").json()
+    change = dropdown_update(department)
+    change.options.append(DropdownOptionInput(label="Legal"))
+    change.assignments.append(
+        DropdownAssignmentInput(
+            kind="expense",
+            label="Another department",
+            field_key=department.assignments[0].field_key,
+        )
+    )
+    response = admin.put(
+        f"/api/admin/dropdowns/{department.id}", json=change.model_dump(mode="json")
+    )
+    assert response.status_code == 409
+    assert admin.get("/api/dropdowns").json() == before
+    assert admin.get("/api/admin/audit").json() == [event.model_dump() for event in events]
+    assert (
+        admin.post(
+            "/api/admin/dropdowns",
+            json={
+                "name": "Failed creation",
+                "options": [{"label": "Legal"}],
+                "assignments": [
+                    {
+                        "kind": "expense",
+                        "label": "Conflicting field",
+                        "field_key": department.assignments[0].field_key,
+                    }
+                ],
+            },
+        ).status_code
+        == 409
+    )
+    assert admin.get("/api/dropdowns").json() == before
+    assert admin.get("/api/admin/audit").json() == [event.model_dump() for event in events]
+    initialize()
+    assert admin.get("/api/dropdowns").json() == before
+
+
+def test_custom_selections_are_separate_atomic_and_preserved_for_legacy_clients(
+    admin: TestClient,
+    department: DropdownList,
+    example_expense: ExpenseEntry,
+) -> None:
+    """Persist selections without extending the original business payload or losing omitted values."""
+    assignment = department.assignments[0]
+    option = department.options[0]
+    response = admin.post(
+        "/api/records",
+        json={
+            "data": example_expense.model_dump(mode="json"),
+            "dropdown_values": {str(assignment.id): option.id},
+        },
+    )
+    assert response.status_code == 201, response.text
+    record = Record.model_validate(response.json())
+    assert record.dropdown_values == {assignment.id: option.id}
+    with connect() as connection:
+        payload = json.loads(
+            connection.execute("SELECT payload FROM records WHERE id=?", (record.id,)).fetchone()[0]
+        )
+    assert payload == example_expense.model_dump(mode="json")
+    entry = example_expense.model_copy(update={"notes": "Updated by an older client"})
+    response = admin.put(
+        f"/api/records/{record.id}",
+        json={"data": entry.model_dump(mode="json"), "revision": record.revision},
+    )
+    updated = Record.model_validate(response.json())
+    assert updated.dropdown_values == record.dropdown_values
+    assert updated.data.notes == "Updated by an older client"
+    assert (
+        admin.put(
+            f"/api/records/{record.id}",
+            json={
+                "data": entry.model_dump(mode="json"),
+                "revision": updated.revision,
+                "dropdown_values": {str(assignment.id): None},
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        Record.model_validate(
+            next(item for item in admin.get("/api/records").json() if item["id"] == record.id)
+        ).revision
+        == updated.revision
+    )
+    assert admin.delete(f"/api/records/{record.id}?revision={updated.revision}").status_code == 200
+    with connect() as connection:
+        assert not connection.execute(
+            "SELECT 1 FROM record_dropdown_values WHERE record_id=?", (record.id,)
+        ).fetchone()
+
+
+def test_dropdown_area_membership_required_fields_and_configuration_conflicts(
+    admin: TestClient,
+    department: DropdownList,
+    example_expense: ExpenseEntry,
+) -> None:
+    """Reject forged choices, missing required fields, and stale form configuration atomically."""
+    before = len(admin.get("/api/records").json())
+    other = DropdownList.model_validate(
+        admin.post(
+            "/api/admin/dropdowns",
+            json={
+                "name": "Other choices",
+                "options": [{"label": "Other"}],
+            },
+        ).json()
+    )
+    entry = example_expense.model_dump(mode="json")
+    for selections in (
+        {},
+        {str(department.assignments[0].id): other.options[0].id},
+        {str(department.assignments[1].id): department.options[0].id},
+        {str(department.assignments[0].id): True},
+    ):
+        assert (
+            admin.post(
+                "/api/records", json={"data": entry, "dropdown_values": selections}
+            ).status_code
+            == 422
+        )
+    assert len(admin.get("/api/records").json()) == before
+    catalog = DropdownCatalog.model_validate(admin.get("/api/dropdowns").json())
+    change = dropdown_update(department)
+    change.name = "Teams"
+    assert (
+        admin.put(
+            f"/api/admin/dropdowns/{department.id}", json=change.model_dump(mode="json")
+        ).status_code
+        == 200
+    )
+    assert (
+        admin.put(
+            f"/api/admin/dropdowns/{department.id}", json=change.model_dump(mode="json")
+        ).status_code
+        == 409
+    )
+    assert (
+        admin.post(
+            "/api/records",
+            json={
+                "data": entry,
+                "dropdown_values": {str(department.assignments[0].id): department.options[0].id},
+                "dropdown_revision": catalog.revision,
+            },
+        ).status_code
+        == 409
+    )
+    assert len(admin.get("/api/records").json()) == before
+
+
+def test_renamed_and_archived_options_keep_historical_selections(
+    admin: TestClient,
+    department: DropdownList,
+    example_expense: ExpenseEntry,
+) -> None:
+    """Keep identity and saved choices through rename, archiving, and reactivation."""
+    assignment = department.assignments[0]
+    option = department.options[0]
+    record = Record.model_validate(
+        admin.post(
+            "/api/records",
+            json={
+                "data": example_expense.model_dump(mode="json"),
+                "dropdown_values": {str(assignment.id): option.id},
+            },
+        ).json()
+    )
+    change = dropdown_update(department)
+    change.options[0].label = "Business Operations"
+    change.options[0].active = False
+    response = admin.put(
+        f"/api/admin/dropdowns/{department.id}", json=change.model_dump(mode="json")
+    )
+    renamed = DropdownList.model_validate(response.json())
+    assert renamed.options[0].id == option.id and renamed.options[0].value == "Operations"
+    assert (
+        admin.post(
+            "/api/records",
+            json={
+                "data": example_expense.model_dump(mode="json"),
+                "dropdown_values": {str(assignment.id): option.id},
+            },
+        ).status_code
+        == 422
+    )
+    update = {
+        "data": record.data.model_dump(mode="json"),
+        "revision": record.revision,
+        "dropdown_values": {str(assignment.id): option.id},
+    }
+    updated = Record.model_validate(admin.put(f"/api/records/{record.id}", json=update).json())
+    assert updated.dropdown_values == record.dropdown_values
+    archived = dropdown_update(renamed)
+    archived.active = False
+    archive_response = admin.put(
+        f"/api/admin/dropdowns/{department.id}", json=archived.model_dump(mode="json")
+    )
+    assert archive_response.status_code == 200
+    retained = Record.model_validate(
+        admin.put(
+            f"/api/records/{record.id}",
+            json={
+                "data": updated.data.model_dump(mode="json"),
+                "revision": updated.revision,
+            },
+        ).json()
+    )
+    assert retained.dropdown_values == record.dropdown_values
+    reactivated = dropdown_update(DropdownList.model_validate(archive_response.json()))
+    reactivated.active = True
+    reactivated.options[0].active = True
+    assert (
+        admin.put(
+            f"/api/admin/dropdowns/{department.id}", json=reactivated.model_dump(mode="json")
+        ).status_code
+        == 200
+    )
+    events = TypeAdapter(list[AuditEntry]).validate_python(admin.get("/api/admin/audit").json())
+    assert {
+        "Dropdown list created",
+        "Dropdown option renamed",
+        "Dropdown option archived",
+        "Dropdown list archived",
+        "Dropdown list reactivated",
+        "Dropdown option reactivated",
+    }.issubset({event.action for event in events})
+
+
+def test_new_required_fields_grandfather_existing_records(
+    admin: TestClient,
+    example_expense: ExpenseEntry,
+) -> None:
+    """Adding a required field must not block unrelated edits to existing records."""
+    record = Record.model_validate(
+        admin.post("/api/records", json=example_expense.model_dump(mode="json")).json()
+    )
+    response = admin.post(
+        "/api/admin/dropdowns",
+        json={
+            "name": "Department",
+            "options": [{"label": "Operations"}],
+            "assignments": [{"kind": "expense", "label": "Department", "required": True}],
+        },
+    )
+    assert response.status_code == 201
+    example_expense.notes = "Still editable"
+    response = admin.put(
+        f"/api/records/{record.id}",
+        json={
+            "data": example_expense.model_dump(mode="json"),
+            "revision": record.revision,
+            "dropdown_values": {},
+        },
+    )
+    assert response.status_code == 200
+    assert Record.model_validate(response.json()).dropdown_values == {}
+    assert (
+        admin.post("/api/records", json=example_expense.model_dump(mode="json")).status_code == 422
+    )
+
+
+def test_existing_field_bindings_preserve_legacy_strings_and_immutable_values(
+    admin: TestClient,
+    example_expense: ExpenseEntry,
+) -> None:
+    """Drive existing descriptive fields without duplicating or rewriting their stored values."""
+    record = Record.model_validate(
+        admin.post("/api/records", json=example_expense.model_dump(mode="json")).json()
+    )
+    dropdown = DropdownList.model_validate(
+        admin.post(
+            "/api/admin/dropdowns",
+            json={
+                "name": "Expense categories",
+                "options": [{"label": "Software"}],
+                "assignments": [
+                    {"kind": "expense", "label": "Category", "target_field": "category"}
+                ],
+            },
+        ).json()
+    )
+    example_expense.notes = "Unrelated edit"
+    assert (
+        admin.put(
+            f"/api/records/{record.id}",
+            json={
+                "data": example_expense.model_dump(mode="json"),
+                "revision": record.revision,
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        admin.post("/api/records", json=example_expense.model_dump(mode="json")).status_code == 422
+    )
+    change = dropdown_update(dropdown)
+    change.options[0].label = "Subscriptions"
+    assert (
+        admin.put(
+            f"/api/admin/dropdowns/{dropdown.id}", json=change.model_dump(mode="json")
+        ).status_code
+        == 200
+    )
+    example_expense.category = "Software"
+    selected = Record.model_validate(
+        admin.post("/api/records", json=example_expense.model_dump(mode="json")).json()
+    )
+    assert isinstance(selected.data, ExpenseEntry) and selected.data.category == "Software"
+    assert selected.dropdown_values == {}
+    replacement = {
+        "name": "Replacement categories",
+        "options": [{"label": "Equipment"}],
+        "assignments": [{"kind": "expense", "label": "Category", "target_field": "category"}],
+    }
+    assert admin.post("/api/admin/dropdowns", json=replacement).status_code == 409
+    current = next(
+        item
+        for item in DropdownCatalog.model_validate(admin.get("/api/dropdowns").json()).lists
+        if item.id == dropdown.id
+    )
+    archive = dropdown_update(current)
+    archive.active = False
+    assert (
+        admin.put(
+            f"/api/admin/dropdowns/{dropdown.id}", json=archive.model_dump(mode="json")
+        ).status_code
+        == 200
+    )
+    assert admin.post("/api/admin/dropdowns", json=replacement).status_code == 201
+    assert (
+        admin.put(
+            f"/api/records/{selected.id}",
+            json={
+                "data": selected.data.model_dump(mode="json"),
+                "revision": selected.revision,
+            },
+        ).status_code
+        == 200
+    )
+    assert (
+        admin.post(
+            "/api/admin/dropdowns",
+            json={
+                "name": "Financial treatments",
+                "options": [{"label": "Anything"}],
+                "assignments": [
+                    {"kind": "expense", "label": "Treatment", "target_field": "financial_treatment"}
+                ],
+            },
+        ).status_code
+        == 422
+    )
+
+
+def test_members_cannot_manage_lists_or_edit_custom_values_on_approved_expenses(
+    admin: TestClient,
+    department: DropdownList,
+    example_expense: ExpenseEntry,
+) -> None:
+    """Apply existing authorization rules to custom field changes as well as core fields."""
+    example_expense.reimbursement_status = "Approved"
+    record = Record.model_validate(
+        admin.post(
+            "/api/records",
+            json={
+                "data": example_expense.model_dump(mode="json"),
+                "dropdown_values": {str(department.assignments[0].id): department.options[0].id},
+            },
+        ).json()
+    )
+    admin.post(
+        "/api/admin/users",
+        json={"name": "Member", "email": "member@example.com", "password": "test-member-password"},
+    )
+    admin.post("/api/auth/logout")
+    assert admin.get("/api/dropdowns").status_code == 401
+    admin.post(
+        "/api/auth/login", json={"email": "member@example.com", "password": "test-member-password"}
+    )
+    assert admin.get("/api/dropdowns").status_code == 200
+    assert admin.post("/api/admin/dropdowns", json={"name": "Unauthorized"}).status_code == 403
+    assert (
+        admin.put(
+            f"/api/admin/dropdowns/{department.id}",
+            json=dropdown_update(department).model_dump(mode="json"),
+        ).status_code
+        == 403
+    )
+    assert (
+        admin.put(
+            f"/api/records/{record.id}",
+            json={
+                "data": record.data.model_dump(mode="json"),
+                "revision": record.revision,
+                "dropdown_values": {str(department.assignments[0].id): department.options[1].id},
+            },
+        ).status_code
+        == 403
+    )

@@ -201,6 +201,109 @@ Entry = Annotated[TimeEntry | ExpenseEntry | RevenueEntry | AssetEntry, Field(di
 Kind = Literal["time", "expense", "revenue", "asset"]
 
 
+class DropdownOptionFields(Model):
+    """Display settings for one choice; its stored value remains permanent."""
+
+    label: Name
+    sort_order: int = Field(default=0, ge=0, le=10000)
+    active: bool = True
+
+
+class DropdownOptionInput(DropdownOptionFields):
+    """An existing option or a new choice in a list edit."""
+
+    id: int | None = Field(default=None, ge=1, strict=True)
+
+
+class DropdownOption(DropdownOptionFields):
+    """Persisted choice, including its immutable value for existing fields."""
+
+    id: int
+    value: str
+
+
+class DropdownAssignmentFields(Model):
+    """Place a reusable list on a custom or supported descriptive field."""
+
+    kind: Kind
+    label: Name
+    field_key: str = Field(default="", max_length=80, pattern=r"^[a-z0-9_]*$")
+    target_field: Literal["category", "revenue_stream"] | None = None
+    required: bool = False
+    sort_order: int = Field(default=0, ge=0, le=10000)
+    active: bool = True
+
+    @model_validator(mode="after")
+    def supported_target(self) -> "DropdownAssignmentFields":
+        """Keep financial and permission-driving fields application-controlled."""
+        if self.target_field is not None:
+            expected = "revenue_stream" if self.kind == "revenue" else "category"
+            if self.target_field != expected:
+                raise ValueError("Choose a supported descriptive field for this area.")
+        return self
+
+
+class DropdownAssignmentInput(DropdownAssignmentFields):
+    """An existing assignment or a new field in a list edit."""
+
+    id: int | None = Field(default=None, ge=1, strict=True)
+
+
+class DropdownAssignment(DropdownAssignmentFields):
+    """Persisted area assignment with a permanent field key."""
+
+    id: int
+
+
+class DropdownListInput(Model):
+    """Save one list's options and area assignments atomically."""
+
+    name: Name
+    active: bool = True
+    options: list[DropdownOptionInput] = Field(default_factory=list, max_length=100)
+    assignments: list[DropdownAssignmentInput] = Field(default_factory=list, max_length=50)
+
+
+class DropdownListUpdate(DropdownListInput):
+    """Prevent conflicting administrator changes to a shared list."""
+
+    revision: int = Field(ge=1)
+
+
+class DropdownList(Model):
+    """Reusable list and all active and historical definitions."""
+
+    id: int
+    name: str
+    active: bool
+    revision: int
+    updated_at: str
+    options: list[DropdownOption]
+    assignments: list[DropdownAssignment]
+
+
+class DropdownCatalog(Model):
+    """Authenticated form configuration with a concurrency revision."""
+
+    revision: int
+    lists: list[DropdownList]
+
+
+class RecordDropdownInput(Model):
+    """Patch selected identifiers; omitted keys preserve historical selections."""
+
+    dropdown_values: (
+        dict[Annotated[int, Field(ge=1)], Annotated[int, Field(ge=1, strict=True)] | None] | None
+    ) = Field(default=None, max_length=100)
+    dropdown_revision: int | None = Field(default=None, ge=0)
+
+
+class RecordCreate(RecordDropdownInput):
+    """Create a record and its independently stored custom dropdown values."""
+
+    data: Entry
+
+
 class Record(Model):
     """Persisted record with attribution and concurrency revision."""
 
@@ -211,9 +314,10 @@ class Record(Model):
     updated_at: str
     revision: int
     source: str
+    dropdown_values: dict[int, int] = Field(default_factory=dict)
 
 
-class RecordUpdate(Model):
+class RecordUpdate(RecordDropdownInput):
     """Replace a record only when its revision is current."""
 
     data: Entry

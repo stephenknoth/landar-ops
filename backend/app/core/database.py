@@ -63,6 +63,48 @@ def initialize() -> None:
                 revision INTEGER NOT NULL DEFAULT 1,
                 updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
             );
+            CREATE TABLE IF NOT EXISTS dropdown_lists (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                active INTEGER NOT NULL CHECK(active IN (0, 1)),
+                revision INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
+            CREATE TABLE IF NOT EXISTS dropdown_options (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                dropdown_list_id INTEGER NOT NULL REFERENCES dropdown_lists(id),
+                value TEXT NOT NULL COLLATE NOCASE,
+                label TEXT NOT NULL COLLATE NOCASE,
+                sort_order INTEGER NOT NULL CHECK(sort_order >= 0),
+                active INTEGER NOT NULL CHECK(active IN (0, 1)),
+                UNIQUE(dropdown_list_id, value), UNIQUE(dropdown_list_id, label),
+                UNIQUE(id, dropdown_list_id)
+            );
+            CREATE TABLE IF NOT EXISTS dropdown_assignments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                dropdown_list_id INTEGER NOT NULL REFERENCES dropdown_lists(id),
+                kind TEXT NOT NULL CHECK(kind IN ('time', 'expense', 'revenue', 'asset')),
+                field_key TEXT NOT NULL,
+                target_field TEXT,
+                label TEXT NOT NULL,
+                required INTEGER NOT NULL CHECK(required IN (0, 1)),
+                sort_order INTEGER NOT NULL CHECK(sort_order >= 0),
+                active INTEGER NOT NULL CHECK(active IN (0, 1)),
+                UNIQUE(kind, field_key), UNIQUE(id, dropdown_list_id)
+            );
+            CREATE TABLE IF NOT EXISTS record_dropdown_values (
+                record_id INTEGER NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+                assignment_id INTEGER NOT NULL,
+                dropdown_list_id INTEGER NOT NULL,
+                option_id INTEGER NOT NULL,
+                PRIMARY KEY(record_id, assignment_id),
+                FOREIGN KEY(assignment_id, dropdown_list_id)
+                    REFERENCES dropdown_assignments(id, dropdown_list_id),
+                FOREIGN KEY(option_id, dropdown_list_id)
+                    REFERENCES dropdown_options(id, dropdown_list_id)
+            );
+            CREATE INDEX IF NOT EXISTS record_dropdown_options ON record_dropdown_values(option_id);
+            INSERT OR IGNORE INTO metadata(key, value) VALUES ('dropdown_revision', '0');
         """)
         if not db.execute("SELECT 1 FROM metadata WHERE key = 'workbook_import'").fetchone():
             for partner, category in [

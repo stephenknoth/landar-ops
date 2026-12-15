@@ -273,6 +273,8 @@ export function RecordsPage({
             leftSection={<IconDownload size={14} />}
             disabled={
               !state.filtered.length ||
+              state.dropdowns.isPending ||
+              !!state.dropdowns.error ||
               (kind === "expense" &&
                 (state.paymentMethods.isPending ||
                   !!state.paymentMethods.error))
@@ -282,6 +284,7 @@ export function RecordsPage({
                 state.filtered,
                 `landar-${kind}`,
                 state.paymentMethods.data ?? [],
+                state.dropdowns.data,
               )
             }
           >
@@ -334,6 +337,27 @@ export function RecordsPage({
               ]}
             />
           )}
+          {state.filterFields.map(({ dropdown, assignment }) => (
+            <Select
+              key={assignment.id}
+              aria-label={`Filter ${assignment.label}`}
+              placeholder={`All ${assignment.label}`}
+              clearable
+              searchable
+              w={190}
+              value={state.dropdownFilters[String(assignment.id)] ?? null}
+              onChange={(value) =>
+                state.setDropdownFilter(String(assignment.id), value)
+              }
+              data={[
+                { value: "unassigned", label: "Unassigned" },
+                ...dropdown.options.map((option) => ({
+                  value: String(option.id),
+                  label: option.label + (option.active ? "" : " (archived)"),
+                })),
+              ]}
+            />
+          ))}
           <TextInput
             label="From"
             type="date"
@@ -378,6 +402,22 @@ export function RecordsPage({
             </Button>
           </Alert>
         )}
+        {state.dropdowns.error && (
+          <Alert
+            color="red"
+            mx="md"
+            mb="sm"
+            title="Dropdown settings unavailable"
+          >
+            {state.dropdowns.error.message}
+            <Button
+              variant="subtle"
+              onClick={() => void state.dropdowns.refetch()}
+            >
+              Retry
+            </Button>
+          </Alert>
+        )}
         {state.recordsQuery.isPending ? (
           <Stack p="md">
             {[1, 2, 3].map((index) => (
@@ -401,6 +441,7 @@ export function RecordsPage({
               kind={kind}
               onSelect={onSelect}
               paymentMethods={state.paymentMethods.data ?? []}
+              dropdowns={state.dropdowns.data}
             />
           </Box>
         ) : (

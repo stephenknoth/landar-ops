@@ -87,6 +87,48 @@ export interface BusinessRecord {
   updated_at: string;
   revision: number;
   source: string;
+  dropdown_values: Record<string, number>;
+}
+
+export interface DropdownOptionInput {
+  id?: number | null;
+  label: string;
+  sort_order: number;
+  active: boolean;
+}
+export interface DropdownOption extends DropdownOptionInput {
+  id: number;
+  value: string;
+}
+export interface DropdownAssignmentInput {
+  id?: number | null;
+  kind: Kind;
+  label: string;
+  field_key: string;
+  target_field: "category" | "revenue_stream" | null;
+  required: boolean;
+  sort_order: number;
+  active: boolean;
+}
+export interface DropdownAssignment extends DropdownAssignmentInput {
+  id: number;
+}
+export interface DropdownListInput {
+  name: string;
+  active: boolean;
+  options: DropdownOptionInput[];
+  assignments: DropdownAssignmentInput[];
+}
+export interface DropdownList extends DropdownListInput {
+  id: number;
+  revision: number;
+  updated_at: string;
+  options: DropdownOption[];
+  assignments: DropdownAssignment[];
+}
+export interface DropdownCatalog {
+  revision: number;
+  lists: DropdownList[];
 }
 export interface Contribution {
   partner: string;

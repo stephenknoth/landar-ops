@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app.api import admin, auth, payment_methods, records
+from app.api import admin, auth, dropdowns, payment_methods, records
 from app.core.database import initialize
 from app.models.schemas import Message
 
@@ -66,6 +66,7 @@ app.include_router(auth.router)
 app.include_router(admin.router)
 app.include_router(records.router)
 app.include_router(payment_methods.router)
+app.include_router(dropdowns.router)
 
 
 @app.get("/api/health")

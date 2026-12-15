@@ -56,7 +56,7 @@ export function GlobalSearch({
             <Group>
               <div>
                 <Text size="sm" fw={500} ta="left">
-                  {recordTitle(record)}
+                  {recordTitle(record, state.dropdowns.data)}
                 </Text>
                 <Text size="xs" c="dimmed" tt="capitalize" mt={4} ta="left">
                   {record.data.kind} · {recordValue(record)}

@@ -19,7 +19,7 @@ from app.models.schemas import (
 )
 
 
-def read_record(row: sqlite3.Row) -> Record:
+def read_record(row: sqlite3.Row, dropdown_values: dict[int, int] | None = None) -> Record:
     """Validate a stored payload before exposing it to clients."""
     return Record(
         id=row["id"],
@@ -29,6 +29,7 @@ def read_record(row: sqlite3.Row) -> Record:
         updated_at=row["updated_at"],
         revision=row["revision"],
         source=row["source"],
+        dropdown_values=dropdown_values or {},
     )
 
 

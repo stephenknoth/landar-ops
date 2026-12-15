@@ -229,6 +229,7 @@ export function DashboardPage({
                 records={state.activity}
                 onSelect={onSelect}
                 paymentMethods={state.paymentMethods.data ?? []}
+                dropdowns={state.dropdowns.data}
               />
             ) : (
               <Text c="dimmed" size="sm" py="md">

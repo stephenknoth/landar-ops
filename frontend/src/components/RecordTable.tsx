@@ -15,18 +15,26 @@ import {
   IconTrendingUp,
 } from "@tabler/icons-react";
 import { dateLabel, recordTitle, recordValue } from "../hooks/format";
-import type { BusinessRecord, Kind, PaymentMethod } from "../hooks/types";
+import type {
+  BusinessRecord,
+  DropdownCatalog,
+  Kind,
+  PaymentMethod,
+} from "../hooks/types";
+import { dropdownDisplayValues } from "../hooks/dropdowns";
 
 export function RecordTable({
   records,
   onSelect,
   kind,
   paymentMethods = [],
+  dropdowns,
 }: {
   records: BusinessRecord[];
   onSelect: (record: BusinessRecord) => void;
   kind?: Kind;
   paymentMethods?: PaymentMethod[];
+  dropdowns?: DropdownCatalog;
 }) {
   return (
     <Table.ScrollContainer minWidth={620}>
@@ -55,6 +63,10 @@ export function RecordTable({
         <Table.Tbody>
           {records.map((record) => {
             const data = record.data;
+            const dropdownValues = dropdownDisplayValues(record, dropdowns);
+            const categoryLabel = dropdownValues.find(
+              (field) => field.assignment.target_field,
+            )?.label;
             const Icon =
               data.kind === "time"
                 ? IconClock
@@ -81,7 +93,7 @@ export function RecordTable({
                     : data.legal_owner;
             const status =
               data.kind === "time"
-                ? data.category
+                ? (categoryLabel ?? data.category)
                 : data.kind === "expense"
                   ? data.reimbursement_status
                   : data.kind === "revenue"
@@ -91,10 +103,10 @@ export function RecordTable({
               data.kind === "revenue"
                 ? data.client
                 : data.kind === "asset"
-                  ? `${data.quantity} unit${data.quantity === 1 ? "" : "s"} · ${data.category}`
+                  ? `${data.quantity} unit${data.quantity === 1 ? "" : "s"} · ${categoryLabel ?? data.category}`
                   : data.project ||
                     (data.kind === "expense"
-                      ? data.category
+                      ? (categoryLabel ?? data.category)
                       : "Time contribution");
             return (
               <Table.Tr key={record.id}>
@@ -118,11 +130,24 @@ export function RecordTable({
                           cursor: "pointer",
                         }}
                       >
-                        {recordTitle(record)}
+                        {recordTitle(record, dropdowns)}
                       </Text>
                       <Text size="xs" c="dimmed" mt={3}>
                         {subtitle}
                       </Text>
+                      {dropdownValues
+                        .filter((field) => !field.assignment.target_field)
+                        .map((field) => (
+                          <Text
+                            size="xs"
+                            c="dimmed"
+                            mt={3}
+                            key={field.assignment.id}
+                          >
+                            {field.assignment.label}: {field.label}
+                            {field.active ? "" : " (archived)"}
+                          </Text>
+                        ))}
                     </div>
                   </Group>
                 </Table.Td>
@@ -176,7 +201,7 @@ export function RecordTable({
                     <ActionIcon
                       variant="subtle"
                       color="gray"
-                      aria-label={`View ${recordTitle(record)}`}
+                      aria-label={`View ${recordTitle(record, dropdowns)}`}
                       onClick={() => onSelect(record)}
                     >
                       <IconArrowUpRight size={17} />

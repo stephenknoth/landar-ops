@@ -47,8 +47,14 @@ export async function api<T>(
 
 export async function refreshWorkspace(client: QueryClient): Promise<void> {
   await Promise.all(
-    ["records", "summary", "users", "audit", "me", "payment-methods"].map(
-      (key) => client.invalidateQueries({ queryKey: [key] }),
-    ),
+    [
+      "records",
+      "summary",
+      "users",
+      "audit",
+      "me",
+      "payment-methods",
+      "dropdowns",
+    ].map((key) => client.invalidateQueries({ queryKey: [key] })),
   );
 }

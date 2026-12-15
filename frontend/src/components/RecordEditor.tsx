@@ -72,6 +72,17 @@ export function RecordEditor({
                 delete it.
               </Alert>
             )}
+            {editor.dropdowns.error && (
+              <Alert color="red" title="Dropdown settings unavailable">
+                {editor.dropdowns.error.message}
+                <Button
+                  variant="subtle"
+                  onClick={() => void editor.dropdowns.refetch()}
+                >
+                  Retry
+                </Button>
+              </Alert>
+            )}
             {draft.kind === "expense" && editor.paymentMethods.error && (
               <Alert color="red" title="Payment methods unavailable">
                 {editor.paymentMethods.error.message}
@@ -85,13 +96,16 @@ export function RecordEditor({
             )}
             <Grid gutter="md">
               {fields[state.kind].map((field) => {
+                const configured = editor.boundFields.find(
+                  (item) => item.assignment.target_field === field.key,
+                );
                 const value = String(
                   Object.entries(draft).find(
                     ([key]) => key === field.key,
                   )?.[1] ?? "",
                 );
                 const shared = {
-                  label: field.label,
+                  label: configured?.assignment.label ?? field.label,
                   required: field.required,
                   disabled: protectedExpense || editor.save.isPending,
                   description: field.hint,
@@ -103,7 +117,17 @@ export function RecordEditor({
                     span={{ base: 12, sm: field.type === "textarea" ? 12 : 6 }}
                     key={field.key}
                   >
-                    {field.type === "payment-method" ? (
+                    {configured ? (
+                      <Select
+                        {...shared}
+                        value={value || null}
+                        data={configured.options}
+                        searchable
+                        allowDeselect={false}
+                        nothingFoundMessage="No active choices"
+                        onChange={(next) => shared.onChange(next ?? "")}
+                      />
+                    ) : field.type === "payment-method" ? (
                       <Select
                         {...shared}
                         value={value || null}
@@ -190,6 +214,50 @@ export function RecordEditor({
                   </Grid.Col>
                 );
               })}
+              {editor.customFields.map((field) => (
+                <Grid.Col key={field.assignment.id} span={{ base: 12, sm: 6 }}>
+                  <Select
+                    label={
+                      field.assignment.label +
+                      (field.active ? "" : " (archived field)")
+                    }
+                    description={
+                      !field.active
+                        ? "Historical selection retained."
+                        : field.assignment.required && !field.required
+                          ? "Optional for this existing record."
+                          : undefined
+                    }
+                    required={field.required}
+                    searchable
+                    clearable={!field.required}
+                    allowDeselect={!field.required}
+                    data={field.options}
+                    value={
+                      editor.dropdownValues[String(field.assignment.id)] != null
+                        ? String(
+                            editor.dropdownValues[String(field.assignment.id)],
+                          )
+                        : null
+                    }
+                    onChange={(value) =>
+                      editor.setDropdownValue(
+                        String(field.assignment.id),
+                        value,
+                      )
+                    }
+                    disabled={
+                      protectedExpense ||
+                      !field.active ||
+                      editor.save.isPending ||
+                      editor.dropdowns.isPending ||
+                      !!editor.dropdowns.error
+                    }
+                    placeholder="Choose an option"
+                    nothingFoundMessage="No active choices"
+                  />
+                </Grid.Col>
+              ))}
             </Grid>
             {draft.kind === "time" && (
               <Paper bg="forest.0" p="md" radius="md">
@@ -238,6 +306,16 @@ export function RecordEditor({
             {editor.save.error && (
               <Alert color="red" icon={<IconAlertCircle size={18} />}>
                 {editor.save.error.message}
+                {editor.save.error.message.includes(
+                  "Dropdown settings changed",
+                ) && (
+                  <Button
+                    variant="subtle"
+                    onClick={() => void editor.dropdowns.refetch()}
+                  >
+                    Refresh dropdowns
+                  </Button>
+                )}
               </Alert>
             )}
             <Divider />
@@ -266,7 +344,11 @@ export function RecordEditor({
                 <Button
                   type="submit"
                   loading={editor.save.isPending}
-                  disabled={protectedExpense}
+                  disabled={
+                    protectedExpense ||
+                    editor.dropdowns.isPending ||
+                    !!editor.dropdowns.error
+                  }
                 >
                   {state.record ? "Save changes" : "Add record"}
                 </Button>
