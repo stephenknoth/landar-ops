@@ -75,151 +75,172 @@ export function WorkspaceLayout({
       padding={{ base: "md", md: 30 }}
       styles={{
         main: { background: "#f7f7fa" },
-        navbar: { background: "#28273e", border: 0, color: "#e7e3f1" },
+        navbar: {
+          background: "#28273e",
+          border: 0,
+          color: "#e7e3f1",
+          display: "block",
+          overflowY: "auto",
+          overscrollBehaviorY: "contain",
+        },
         header: { borderColor: "#ebe9f0" },
       }}
     >
-      <AppShell.Navbar p={20}>
-        <Box
-          component={Link}
-          to="/"
-          mt={9}
-          mb={46}
-          px={8}
-          style={{ textDecoration: "none", color: "white" }}
-        >
-          <Group gap={9}>
-            <ThemeIcon size={31} radius={9} color="#a98ae5">
-              <IconArrowUpRight size={23} />
-            </ThemeIcon>
-            <Text fw={650} size="27px" lts={-1}>
-              lándar
-              <Text span c="#b99ae9">
-                .
+      <AppShell.Navbar p={20} aria-label="Workspace navigation" tabIndex={0}>
+        <Box mih="100%" style={{ display: "flex", flexDirection: "column" }}>
+          <Box
+            component={Link}
+            to="/"
+            mt={9}
+            mb={46}
+            px={8}
+            style={{ textDecoration: "none", color: "white" }}
+          >
+            <Group gap={9}>
+              <ThemeIcon size={31} radius={9} color="#a98ae5">
+                <IconArrowUpRight size={23} />
+              </ThemeIcon>
+              <Text fw={650} size="27px" lts={-1}>
+                lándar
+                <Text span c="#b99ae9">
+                  .
+                </Text>
               </Text>
-            </Text>
-          </Group>
-        </Box>
-        <Box px={11} mb={12}>
-          <Text size="9px" c="#8e89a3" fw={600} lts={1.7}>
-            WORKSPACE
-          </Text>
-        </Box>
-        <Stack gap={5}>
-          {links.map((link) => (
-            <NavLink
-              key={link.to}
-              component={Link}
-              to={link.to}
-              label={link.label}
-              active={location.pathname === link.to}
-              onClick={close}
-              leftSection={<link.icon size={18} stroke={1.5} />}
-              rightSection={
-                location.pathname === link.to ? (
-                  <Box
-                    w={5}
-                    h={5}
-                    bg="#c5abf2"
-                    style={{ borderRadius: "50%" }}
-                  />
-                ) : undefined
-              }
-              styles={{
-                root: {
-                  borderRadius: 8,
-                  padding: "12px 13px",
-                  color: location.pathname === link.to ? "#e9d9ff" : "#aaa5bd",
-                  background:
-                    location.pathname === link.to ? "#403650" : "transparent",
-                },
-                label: {
-                  fontSize: 13,
-                  fontWeight: location.pathname === link.to ? 500 : 400,
-                },
-              }}
-            />
-          ))}
-        </Stack>
-        {user.role === "admin" && (
-          <>
-            <Divider color="#403c52" my={25} />
-            <Text px={11} size="9px" c="#8e89a3" fw={600} lts={1.7} mb={12}>
-              MANAGEMENT
-            </Text>
-            <NavLink
-              component={Link}
-              to="/admin"
-              onClick={close}
-              label="Administration"
-              leftSection={<IconShieldCheck size={18} stroke={1.5} />}
-              active={location.pathname === "/admin"}
-              styles={{
-                root: {
-                  borderRadius: 8,
-                  padding: "12px 13px",
-                  color: location.pathname === "/admin" ? "#e9d9ff" : "#aaa5bd",
-                  background:
-                    location.pathname === "/admin" ? "#403650" : "transparent",
-                },
-                label: { fontSize: 13 },
-              }}
-            />
-          </>
-        )}
-        <Box mt="auto">
-          <Box p={16} mt={35} mb={25} bg="#333047" style={{ borderRadius: 11 }}>
-            <Text size="xs" c="#e3dbea" fw={500}>
-              Make a little progress.
-            </Text>
-            <Text size="11px" c="#a49ab5" mt={7} lh={1.7}>
-              The small things you track today build the business of tomorrow.
-            </Text>
-            <Menu position="top-start" withinPortal>
-              <Menu.Target>
-                <Button
-                  mt={14}
-                  size="xs"
-                  fullWidth
-                  variant="light"
-                  color="violet"
-                  leftSection={<IconPlus size={13} />}
-                  styles={{ root: { background: "#4e3e63", color: "#e1c8ff" } }}
-                >
-                  Quick add
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {(["time", "expense", "revenue", "asset"] as const).map(
-                  (kind) => (
-                    <Menu.Item
-                      key={kind}
-                      onClick={() => {
-                        onAdd(kind);
-                        close();
-                      }}
-                    >
-                      Add {kind === "time" ? "time entry" : kind}
-                    </Menu.Item>
-                  ),
-                )}
-              </Menu.Dropdown>
-            </Menu>
+            </Group>
           </Box>
-          <Divider color="#403c52" mb={20} />
-          <Group gap={10} px={5}>
-            <Avatar radius="xl" size={32} bg="#574564" c="#ecdaf8">
-              L
-            </Avatar>
-            <Box>
+          <Box px={11} mb={12}>
+            <Text size="9px" c="#8e89a3" fw={600} lts={1.7}>
+              WORKSPACE
+            </Text>
+          </Box>
+          <Stack gap={5}>
+            {links.map((link) => (
+              <NavLink
+                key={link.to}
+                component={Link}
+                to={link.to}
+                label={link.label}
+                active={location.pathname === link.to}
+                onClick={close}
+                leftSection={<link.icon size={18} stroke={1.5} />}
+                rightSection={
+                  location.pathname === link.to ? (
+                    <Box
+                      w={5}
+                      h={5}
+                      bg="#c5abf2"
+                      style={{ borderRadius: "50%" }}
+                    />
+                  ) : undefined
+                }
+                styles={{
+                  root: {
+                    borderRadius: 8,
+                    padding: "12px 13px",
+                    color:
+                      location.pathname === link.to ? "#e9d9ff" : "#aaa5bd",
+                    background:
+                      location.pathname === link.to ? "#403650" : "transparent",
+                  },
+                  label: {
+                    fontSize: 13,
+                    fontWeight: location.pathname === link.to ? 500 : 400,
+                  },
+                }}
+              />
+            ))}
+          </Stack>
+          {user.role === "admin" && (
+            <>
+              <Divider color="#403c52" my={25} />
+              <Text px={11} size="9px" c="#8e89a3" fw={600} lts={1.7} mb={12}>
+                MANAGEMENT
+              </Text>
+              <NavLink
+                component={Link}
+                to="/admin"
+                onClick={close}
+                label="Administration"
+                leftSection={<IconShieldCheck size={18} stroke={1.5} />}
+                active={location.pathname === "/admin"}
+                styles={{
+                  root: {
+                    borderRadius: 8,
+                    padding: "12px 13px",
+                    color:
+                      location.pathname === "/admin" ? "#e9d9ff" : "#aaa5bd",
+                    background:
+                      location.pathname === "/admin"
+                        ? "#403650"
+                        : "transparent",
+                  },
+                  label: { fontSize: 13 },
+                }}
+              />
+            </>
+          )}
+          <Box mt="auto">
+            <Box
+              p={16}
+              mt={35}
+              mb={25}
+              bg="#333047"
+              style={{ borderRadius: 11 }}
+            >
               <Text size="xs" c="#e3dbea" fw={500}>
-                Lándar workspace
+                Make a little progress.
               </Text>
-              <Text size="9px" c="#8e89a3" mt={3}>
-                BUSINESS OPERATIONS
+              <Text size="11px" c="#a49ab5" mt={7} lh={1.7}>
+                The small things you track today build the business of tomorrow.
               </Text>
+              <Menu position="top-start" withinPortal>
+                <Menu.Target>
+                  <Button
+                    mt={14}
+                    size="xs"
+                    fullWidth
+                    variant="light"
+                    color="violet"
+                    leftSection={<IconPlus size={13} />}
+                    styles={{
+                      root: { background: "#4e3e63", color: "#e1c8ff" },
+                    }}
+                  >
+                    Quick add
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {(["time", "expense", "revenue", "asset"] as const).map(
+                    (kind) => (
+                      <Menu.Item
+                        key={kind}
+                        onClick={() => {
+                          onAdd(kind);
+                          close();
+                        }}
+                      >
+                        Add {kind === "time" ? "time entry" : kind}
+                      </Menu.Item>
+                    ),
+                  )}
+                </Menu.Dropdown>
+              </Menu>
             </Box>
-          </Group>
+            <Divider color="#403c52" mb={20} />
+            <Group gap={10} px={5}>
+              <Avatar radius="xl" size={32} bg="#574564" c="#ecdaf8">
+                L
+              </Avatar>
+              <Box>
+                <Text size="xs" c="#e3dbea" fw={500}>
+                  Lándar workspace
+                </Text>
+                <Text size="9px" c="#8e89a3" mt={3}>
+                  BUSINESS OPERATIONS
+                </Text>
+              </Box>
+            </Group>
+          </Box>
         </Box>
       </AppShell.Navbar>
       <AppShell.Header>
@@ -231,6 +252,7 @@ export function WorkspaceLayout({
         >
           <Group gap="md">
             <Burger
+              aria-label={opened ? "Close navigation" : "Open navigation"}
               opened={opened}
               onClick={toggle}
               hiddenFrom="sm"

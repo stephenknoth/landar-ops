@@ -9,3 +9,4 @@ frontend/dist/
 frontend/*.tsbuildinfo
 frontend/test-results/
 .env
+.run/

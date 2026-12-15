@@ -4,12 +4,29 @@ A shared business operations workspace built from the Lándar Google Sheets work
 
 ## Run locally
 
-Install Python dependencies and start the API in one terminal:
+From the repository root:
+
+```bash
+make install   # First run: install Python and frontend dependencies
+make start     # Build and start the whole app on 0.0.0.0:8000
+make status    # Check the managed server
+make logs      # Follow server logs; Ctrl+C leaves the log viewer
+make stop      # Stop the server and its child processes
+make restart   # Stop, rebuild, and start again after making changes
+```
+
+Open [localhost:8000](http://localhost:8000), or `http://<server-ip>:8000` from another device. The frontend and API are served together. `make start` runs in the background, rebuilds the frontend before starting, and waits for the health check. Repeated starts leave an already running server alone. `make stop` only stops the process group recorded by this Makefile; it does not stop unrelated servers or delete business data.
+
+Use `make start HOST=127.0.0.1 PORT=9000` to override the bind address and port. Restart with the same overrides to keep them. Other application environment variables, including `LANDAR_DB` and `LANDAR_SECURE_COOKIES`, are inherited. Runtime files are in `.run/` (ignored by Git): `landar.pid`, `landar.log`, and a start/stop lock. The commands use GNU Make, Bash, and the Linux `setsid`, `flock`, `ss`, `ps`, and `readlink` utilities, plus `curl`, `uv`, and `npm`. `make help` lists commands; `make check` runs the required lint, type, and test checks.
+
+### Development with hot reload
+
+For backend and frontend hot reload, start the API in one terminal:
 
 ```bash
 cd backend
 uv sync
-uv run uvicorn app.main:app --reload --port 8000
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Install and start the frontend in another terminal:
@@ -20,7 +37,9 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). The first visit creates the administrator account. There are no default credentials. Subsequent accounts are created under **Administration → Users**. Use the account menu to change your own password or sign out.
+Open [localhost:5173](http://localhost:5173) for the frontend development server. Stop the Makefile-managed server first to free port 8000.
+
+The first visit creates the administrator account. There are no default credentials. Subsequent accounts are created under **Administration → Users**. Use the account menu to change your own password or sign out.
 
 The database is created at `backend/data/landar.sqlite3`. Its path can be overridden with `LANDAR_DB`. The original workbook's two verified time entries are imported once when a database is initialized. Test data and test passwords are never imported into the application database.
 
