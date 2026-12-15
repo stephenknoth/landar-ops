@@ -54,7 +54,7 @@ fi
 
 if compose up --detach --no-build --pull never --wait --wait-timeout 60 web \
     && curl --fail --silent --show-error --connect-timeout 2 --max-time 10 \
-        --output /dev/null http://127.0.0.1:8001/; then
+        --output /dev/null http://127.0.0.1:8002/; then
     # Persist the exact image for manual restarts from this release directory.
     printf 'LANDAR_IMAGE=%s\n' "$LANDAR_IMAGE" > "$release_dir/.env"
     echo "Deployment completed: $LANDAR_IMAGE"

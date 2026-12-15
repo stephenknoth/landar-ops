@@ -13,7 +13,7 @@ services:
       LANDAR_FRONTEND: /app/frontend/dist
       LANDAR_SECURE_COOKIES: "true"
     ports:
-      - "127.0.0.1:8001:8000"
+      - "127.0.0.1:8002:8000"
     volumes:
       - ${LANDAR_DATA_DIR:-/var/lib/landar}:/data
     read_only: true

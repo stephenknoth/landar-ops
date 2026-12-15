@@ -20,7 +20,7 @@ Deployments are serialized; an in-progress release is never canceled by a newer 
 | GitHub repository | `stephenknoth/landar-ops` |
 | HTTPS domain | `landar-ops.stephenknoth.com` |
 | Compose project | `landar` |
-| Reverse proxy upstream | `127.0.0.1:8001` |
+| Reverse proxy upstream | `127.0.0.1:8002` |
 | Container listener | `0.0.0.0:8000` |
 | Registry image | `REGION-docker.pkg.dev/PROJECT/landar/landar@sha256:DIGEST` |
 | Runtime configuration | `/etc/landar/landar.env` |
@@ -32,7 +32,7 @@ Deployments are serialized; an in-progress release is never canceled by a newer 
 | Deployment SSH user | `landar-deploy` |
 | Deployment lock | `/run/lock/landar-deploy.lock` |
 
-Finances retains its own port 8000, files, registry image, and Compose project. Local development still uses the existing Makefile on `0.0.0.0:8000`; `make start` and `make stop` do not manage the production container.
+Finances retains its own port 8000, files, registry image, and Compose project. GMA retains port 8001; Lándar uses port 8002. Local development still uses the existing Makefile on `0.0.0.0:8000`; `make start` and `make stop` do not manage the production container.
 
 The production container runs as UID/GID `10001`, with a read-only root filesystem, a writable `/data` mount and `/tmp` tmpfs, no additional capabilities, and no privilege escalation. It serves the built frontend and API together. Uvicorn trusts forwarded headers from the proxy; the host publishes this container only on loopback, and Caddy must preserve Host and overwrite forwarded headers.
 
@@ -66,7 +66,7 @@ sudo chmod 600 /var/lib/landar/landar.sqlite3
 
 Keep the original database and verify the copied users and totals after the first release. The release scripts never upload business data, import a development database, or delete the data directory. Migration is an explicit one-time operation. `LANDAR_DATA_DIR`, `LANDAR_ENV_FILE`, `LANDAR_BACKUP_DIR`, and `LANDAR_LOCK_FILE` can override the default server paths; preserve any overrides in manual release/recovery commands.
 
-Point the domain's DNS to the target VM and add the block from `deploy/Caddyfile.example` to the existing Caddy configuration. It uses `landar-ops.stephenknoth.com` and port 8001. The example enables HTTP basic authentication during initial setup; replace `HASH` using `caddy hash-password` before validating/reloading Caddy. Remove that extra gate only after verifying the migrated administrator account, or creating the first administrator if intentionally starting from an empty database. HTTPS is required because production session cookies are Secure.
+Point the domain's DNS to the target VM and add the block from `deploy/Caddyfile.example` to the existing Caddy configuration. It uses `landar-ops.stephenknoth.com` and port 8002. The example enables HTTP basic authentication during initial setup; replace `HASH` using `caddy hash-password` before validating/reloading Caddy. Remove that extra gate only after verifying the migrated administrator account, or creating the first administrator if intentionally starting from an empty database. HTTPS is required because production session cookies are Secure.
 
 ## Configure Google Cloud
 
