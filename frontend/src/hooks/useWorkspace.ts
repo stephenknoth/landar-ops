@@ -29,7 +29,7 @@ export function useWorkspace(start = "", end = "") {
       notifications.show({
         title: "Saved",
         message: "Your workspace is up to date.",
-        color: "teal",
+        color: "forest",
       });
     },
     onError: (error) =>
@@ -47,7 +47,7 @@ export function useWorkspace(start = "", end = "") {
       ),
     onSuccess: async () => {
       await refreshWorkspace(client);
-      notifications.show({ message: "Record deleted.", color: "teal" });
+      notifications.show({ message: "Record deleted.", color: "forest" });
     },
     onError: (error) =>
       notifications.show({

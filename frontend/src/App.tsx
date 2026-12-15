@@ -22,9 +22,9 @@ export function App() {
       !auth.status.error)
   ) {
     return (
-      <Center mih="100vh" bg="#f7f7fa">
+      <Center mih="100vh" bg="#f3f1eb">
         <Stack align="center">
-          <Loader color="violet" size="sm" />
+          <Loader color="forest" size="sm" />
           <Text size="sm" c="dimmed">
             Opening your workspace…
           </Text>

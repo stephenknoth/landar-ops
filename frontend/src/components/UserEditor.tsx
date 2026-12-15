@@ -71,7 +71,7 @@ export function UserEditor({
               form.setRole(value === "admin" ? "admin" : "member")
             }
           />
-          <Alert color="violet" variant="light">
+          <Alert color="forest" variant="light">
             <Text size="xs">
               {form.role === "admin"
                 ? "Admins can manage users, review reimbursements, and view activity history."

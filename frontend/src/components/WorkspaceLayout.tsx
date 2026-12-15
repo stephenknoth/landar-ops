@@ -12,13 +12,11 @@ import {
   NavLink,
   Stack,
   Text,
-  ThemeIcon,
   Tooltip,
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure, useHotkeys } from "@mantine/hooks";
 import {
-  IconArrowUpRight,
   IconCalendar,
   IconChevronDown,
   IconClock,
@@ -36,6 +34,8 @@ import {
 import { Link, useLocation } from "react-router-dom";
 import { AccountModal } from "./AccountModal";
 import { GlobalSearch } from "./GlobalSearch";
+import { MountainMark } from "./MountainMark";
+import { brand } from "../theme";
 import type { BusinessRecord, Kind, User } from "../hooks/types";
 
 export function WorkspaceLayout({
@@ -74,16 +74,16 @@ export function WorkspaceLayout({
       navbar={{ width: 235, breakpoint: "sm", collapsed: { mobile: !opened } }}
       padding={{ base: "md", md: 30 }}
       styles={{
-        main: { background: "#f7f7fa" },
+        main: { background: brand.background },
         navbar: {
-          background: "#28273e",
+          background: brand.sidebar,
           border: 0,
-          color: "#e7e3f1",
+          color: brand.sidebarText,
           display: "block",
           overflowY: "auto",
           overscrollBehaviorY: "contain",
         },
-        header: { borderColor: "#ebe9f0" },
+        header: { borderColor: brand.border, background: brand.surface },
       }}
     >
       <AppShell.Navbar p={20} aria-label="Workspace navigation" tabIndex={0}>
@@ -92,25 +92,20 @@ export function WorkspaceLayout({
             component={Link}
             to="/"
             mt={9}
-            mb={46}
+            mb={36}
             px={8}
-            style={{ textDecoration: "none", color: "white" }}
+            style={{ textDecoration: "none", color: brand.sidebarText }}
           >
-            <Group gap={9}>
-              <ThemeIcon size={31} radius={9} color="#a98ae5">
-                <IconArrowUpRight size={23} />
-              </ThemeIcon>
-              <Text fw={650} size="27px" lts={-1}>
-                lándar
-                <Text span c="#b99ae9">
-                  .
-                </Text>
+            <Group gap={12}>
+              <MountainMark width={48} />
+              <Text ff={brand.heading} fw={800} size="29px" lts={-1}>
+                Lándar
               </Text>
             </Group>
           </Box>
           <Box px={11} mb={12}>
-            <Text size="9px" c="#8e89a3" fw={600} lts={1.7}>
-              WORKSPACE
+            <Text size="9px" c={brand.sidebarMuted} fw={600} lts={1.7}>
+              BASECAMP
             </Text>
           </Box>
           <Stack gap={5}>
@@ -128,19 +123,23 @@ export function WorkspaceLayout({
                     <Box
                       w={5}
                       h={5}
-                      bg="#c5abf2"
+                      bg={brand.sand}
                       style={{ borderRadius: "50%" }}
                     />
                   ) : undefined
                 }
                 styles={{
                   root: {
-                    borderRadius: 8,
+                    borderRadius: 5,
                     padding: "12px 13px",
                     color:
-                      location.pathname === link.to ? "#e9d9ff" : "#aaa5bd",
+                      location.pathname === link.to
+                        ? brand.sidebarText
+                        : brand.sidebarMuted,
                     background:
-                      location.pathname === link.to ? "#403650" : "transparent",
+                      location.pathname === link.to
+                        ? brand.sidebarActive
+                        : "transparent",
                   },
                   label: {
                     fontSize: 13,
@@ -152,8 +151,15 @@ export function WorkspaceLayout({
           </Stack>
           {user.role === "admin" && (
             <>
-              <Divider color="#403c52" my={25} />
-              <Text px={11} size="9px" c="#8e89a3" fw={600} lts={1.7} mb={12}>
+              <Divider color={brand.sidebarActive} my={25} />
+              <Text
+                px={11}
+                size="9px"
+                c={brand.sidebarMuted}
+                fw={600}
+                lts={1.7}
+                mb={12}
+              >
                 MANAGEMENT
               </Text>
               <NavLink
@@ -165,13 +171,15 @@ export function WorkspaceLayout({
                 active={location.pathname === "/admin"}
                 styles={{
                   root: {
-                    borderRadius: 8,
+                    borderRadius: 5,
                     padding: "12px 13px",
                     color:
-                      location.pathname === "/admin" ? "#e9d9ff" : "#aaa5bd",
+                      location.pathname === "/admin"
+                        ? brand.sidebarText
+                        : brand.sidebarMuted,
                     background:
                       location.pathname === "/admin"
-                        ? "#403650"
+                        ? brand.sidebarActive
                         : "transparent",
                   },
                   label: { fontSize: 13 },
@@ -182,16 +190,16 @@ export function WorkspaceLayout({
           <Box mt="auto">
             <Box
               p={16}
-              mt={35}
+              mt={28}
               mb={25}
-              bg="#333047"
-              style={{ borderRadius: 11 }}
+              bg={brand.sidebarPanel}
+              style={{ borderRadius: 6 }}
             >
-              <Text size="xs" c="#e3dbea" fw={500}>
-                Make a little progress.
+              <Text size="21px" c={brand.sidebarText} ff={brand.serif} lh={1.2}>
+                Everything is better outside.
               </Text>
-              <Text size="11px" c="#a49ab5" mt={7} lh={1.7}>
-                The small things you track today build the business of tomorrow.
+              <Text size="11px" c={brand.sidebarMuted} mt={10} lh={1.7}>
+                Keep things in order. Make more room for the outdoors.
               </Text>
               <Menu position="top-start" withinPortal>
                 <Menu.Target>
@@ -200,10 +208,10 @@ export function WorkspaceLayout({
                     size="xs"
                     fullWidth
                     variant="light"
-                    color="violet"
+                    color="forest"
                     leftSection={<IconPlus size={13} />}
                     styles={{
-                      root: { background: "#4e3e63", color: "#e1c8ff" },
+                      root: { background: "#48533e", color: brand.sidebarText },
                     }}
                   >
                     Quick add
@@ -226,16 +234,21 @@ export function WorkspaceLayout({
                 </Menu.Dropdown>
               </Menu>
             </Box>
-            <Divider color="#403c52" mb={20} />
+            <Divider color={brand.sidebarActive} mb={20} />
             <Group gap={10} px={5}>
-              <Avatar radius="xl" size={32} bg="#574564" c="#ecdaf8">
-                L
-              </Avatar>
+              <Box
+                p={5}
+                bg={brand.sidebarActive}
+                c={brand.sidebarText}
+                style={{ borderRadius: 4 }}
+              >
+                <MountainMark width={24} />
+              </Box>
               <Box>
-                <Text size="xs" c="#e3dbea" fw={500}>
+                <Text size="xs" c={brand.sidebarText} fw={500}>
                   Lándar workspace
                 </Text>
-                <Text size="9px" c="#8e89a3" mt={3}>
+                <Text size="9px" c={brand.sidebarMuted} mt={3}>
                   BUSINESS OPERATIONS
                 </Text>
               </Box>
@@ -259,11 +272,11 @@ export function WorkspaceLayout({
               size="sm"
             />
             <Text size="xs" c="dimmed" visibleFrom="md">
-              Workspace{" "}
-              <Text span c="#b5b1c1" mx={10}>
+              Basecamp{" "}
+              <Text span c="gray.5" mx={10}>
                 /
               </Text>
-              <Text span c="#484159" fw={500}>
+              <Text span c={brand.ink} fw={500}>
                 {active}
               </Text>
             </Text>
@@ -275,7 +288,7 @@ export function WorkspaceLayout({
                 aria-label="Search workspace"
               >
                 <Group gap={8}>
-                  <IconSearch size={17} color="#9790a5" />
+                  <IconSearch size={17} color={brand.muted} />
                   <Text visibleFrom="lg" size="xs" c="dimmed">
                     Search anything…
                   </Text>
@@ -287,7 +300,7 @@ export function WorkspaceLayout({
             </Tooltip>
             <Divider orientation="vertical" h={22} visibleFrom="md" />
             <Group gap={7} visibleFrom="lg">
-              <IconCalendar size={15} color="#9891a4" />
+              <IconCalendar size={15} color={brand.muted} />
               <Text size="xs" c="dimmed">
                 {new Date().toLocaleDateString("en-US", {
                   month: "short",
@@ -300,7 +313,7 @@ export function WorkspaceLayout({
               <Menu.Target>
                 <UnstyledButton aria-label="Account menu">
                   <Group gap={9}>
-                    <Avatar size={33} radius="xl" color="violet">
+                    <Avatar size={33} radius="xl" color="forest">
                       {user.name.slice(0, 1)}
                     </Avatar>
                     <Box visibleFrom="md">
@@ -311,7 +324,7 @@ export function WorkspaceLayout({
                         {user.role === "admin" ? "Administrator" : "Member"}
                       </Text>
                     </Box>
-                    <IconChevronDown size={12} color="#8c849b" />
+                    <IconChevronDown size={12} color={brand.muted} />
                   </Group>
                 </UnstyledButton>
               </Menu.Target>

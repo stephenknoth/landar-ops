@@ -28,7 +28,7 @@ export function useAdmin() {
       ),
     onSuccess: async () => {
       await refreshWorkspace(client);
-      notifications.show({ message: "User account updated.", color: "teal" });
+      notifications.show({ message: "User account updated.", color: "forest" });
     },
     onError: (error) =>
       notifications.show({

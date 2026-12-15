@@ -18,14 +18,14 @@ export function ActivityChart({
     <Box>
       <Group gap="lg" mb={12}>
         <Group gap={6}>
-          <Box w={7} h={7} bg="violet.5" style={{ borderRadius: 3 }} />
+          <Box w={7} h={7} bg="forest.5" style={{ borderRadius: 3 }} />
           <Text size="xs" c="dimmed">
             {mode === "time" ? "Hours contributed" : "Revenue received"}
           </Text>
         </Group>
         {mode !== "time" && (
           <Group gap={6}>
-            <Box w={7} h={7} bg="#d9d3e9" style={{ borderRadius: 3 }} />
+            <Box w={7} h={7} bg="#c7a17e" style={{ borderRadius: 3 }} />
             <Text size="xs" c="dimmed">
               Expenses
             </Text>
@@ -50,14 +50,14 @@ export function ActivityChart({
               x2={658}
               y1={195 - tick * 43}
               y2={195 - tick * 43}
-              stroke="#eeecf3"
+              stroke="#e2e1d7"
               strokeDasharray="3 4"
             />
             <text
               x={38}
               y={199 - tick * 43}
               textAnchor="end"
-              fill="#a09bac"
+              fill="#666e5f"
               fontSize={10}
             >
               {mode === "time"
@@ -79,7 +79,7 @@ export function ActivityChart({
                 width={mode === "time" ? 20 : 12}
                 height={height}
                 rx={4}
-                fill="#9a7ce4"
+                fill="#596e41"
               >
                 <title>
                   {month.label}:{" "}
@@ -95,7 +95,7 @@ export function ActivityChart({
                   width={12}
                   height={expenseHeight}
                   rx={4}
-                  fill="#d9d3e9"
+                  fill="#c7a17e"
                 >
                   <title>
                     {month.label}: {money(month.expense)} expenses
@@ -106,7 +106,7 @@ export function ActivityChart({
                 x={x + 10}
                 y={222}
                 textAnchor="middle"
-                fill="#9690a2"
+                fill="#666e5f"
                 fontSize={10}
               >
                 {month.label}

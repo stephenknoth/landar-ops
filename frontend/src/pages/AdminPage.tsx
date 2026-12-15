@@ -41,7 +41,7 @@ export function AdminPage({ user }: { user: User }) {
     <Stack gap={26}>
       <Group justify="space-between" align="flex-end">
         <Box>
-          <Text size="10px" c="violet.7" lts={1.7} fw={600} mb={10}>
+          <Text size="10px" c="forest.7" lts={1.7} fw={600} mb={10}>
             A WELL-KEPT WORKSPACE
           </Text>
           <Title order={1} size={30} lts={-1}>
@@ -52,7 +52,7 @@ export function AdminPage({ user }: { user: User }) {
           </Text>
         </Box>
         <Badge
-          color="violet"
+          color="forest"
           variant="light"
           leftSection={<IconShieldCheck size={13} />}
           tt="none"
@@ -130,7 +130,7 @@ export function AdminPage({ user }: { user: User }) {
                                 radius="xl"
                                 size={34}
                                 color={
-                                  item.role === "admin" ? "violet" : "blue"
+                                  item.role === "admin" ? "forest" : "stone"
                                 }
                               >
                                 {item.name.slice(0, 1)}
@@ -150,7 +150,7 @@ export function AdminPage({ user }: { user: User }) {
                           <Table.Td>
                             <Badge
                               variant="light"
-                              color={item.role === "admin" ? "violet" : "gray"}
+                              color={item.role === "admin" ? "forest" : "gray"}
                               tt="none"
                               fw={500}
                             >
@@ -162,7 +162,7 @@ export function AdminPage({ user }: { user: User }) {
                           <Table.Td>
                             <Badge
                               variant="dot"
-                              color={item.active ? "teal" : "gray"}
+                              color={item.active ? "forest" : "gray"}
                               tt="none"
                               fw={500}
                             >
@@ -238,7 +238,7 @@ export function AdminPage({ user }: { user: User }) {
         <Tabs.Panel value="workspace">
           <Paper maw={750}>
             <Group gap="md">
-              <ThemeIcon variant="light" color="violet" size={42} radius="md">
+              <ThemeIcon variant="light" color="forest" size={42} radius="md">
                 <IconAdjustments size={21} />
               </ThemeIcon>
               <div>
@@ -253,7 +253,7 @@ export function AdminPage({ user }: { user: User }) {
               Business records are shared across the team. The admin area is
               ready to expand as your management needs take shape.
             </Text>
-            <Alert mt="xl" color="violet" title="Workbook foundation">
+            <Alert mt="xl" color="forest" title="Workbook foundation">
               Your original workbook is preserved. The app stores records in its
               own database; changes are not synced back to Google Sheets.
             </Alert>

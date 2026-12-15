@@ -35,6 +35,7 @@ import { money } from "../hooks/format";
 import { StatCard } from "../components/StatCard";
 import { RecordTable } from "../components/RecordTable";
 import { ActivityChart } from "../components/ActivityChart";
+import { brand } from "../theme";
 import type { BusinessRecord, Kind, User } from "../hooks/types";
 
 export function DashboardPage({
@@ -74,17 +75,17 @@ export function DashboardPage({
       <Group justify="space-between" align="flex-end">
         <Box>
           <Group gap={7} mb={9}>
-            <Box w={6} h={6} bg="teal.5" style={{ borderRadius: "50%" }} />
+            <Box w={6} h={6} bg="forest.5" style={{ borderRadius: "50%" }} />
             <Text size="10px" c="dimmed" lts={1.6} fw={600}>
-              YOUR BUSINESS, AT A GLANCE
+              LÁNDAR / BUSINESS OPERATIONS
             </Text>
           </Group>
           <Title order={1} size={31} lts={-1}>
-            A little clarity. A lot of momentum.
+            Your business, in the clear.
           </Title>
           <Text c="dimmed" size="sm" mt={8}>
-            Welcome back, {user.name.split(" ")[0]}. Here’s how things are
-            coming together.
+            Welcome back, {user.name.split(" ")[0]}. A shared view of the work
+            that gets you outside.
           </Text>
         </Box>
         <Group gap={10}>
@@ -115,14 +116,14 @@ export function DashboardPage({
           value={money(summary.revenue_received)}
           detail={`${money(summary.project_contribution)} project contribution`}
           icon={IconTrendingUp}
-          color="teal"
+          color="forest"
         />
         <StatCard
           label="Total expenses"
           value={money(summary.expenses)}
           detail={`${money(summary.reimbursements_owed)} reimbursements owed`}
           icon={IconReceipt}
-          color="orange"
+          color="ember"
         />
         <StatCard
           label="Time contributed"
@@ -135,7 +136,7 @@ export function DashboardPage({
           value={money(summary.asset_value)}
           detail={`${summary.asset_count} assets · current holdings, all dates`}
           icon={IconCube}
-          color="blue"
+          color="stone"
         />
       </SimpleGrid>
       <Grid gutter="lg">
@@ -145,7 +146,7 @@ export function DashboardPage({
               <Box>
                 <Text fw={600}>Activity at a glance</Text>
                 <Text size="xs" c="dimmed" mt={5}>
-                  Small steps. Shared progress. · {state.year}
+                  Time and money, across the seasons. · {state.year}
                 </Text>
               </Box>
               <SegmentedControl
@@ -167,7 +168,7 @@ export function DashboardPage({
               </Text>
               <Text
                 size="xs"
-                c="violet.7"
+                c="forest.7"
                 component={Link}
                 to={state.chart === "time" ? "/time" : "/revenue"}
                 style={{ textDecoration: "none" }}
@@ -196,7 +197,7 @@ export function DashboardPage({
                     <Group justify="space-between" mb={9}>
                       <Group gap={10}>
                         <Avatar
-                          color={index % 2 ? "orange" : "violet"}
+                          color={index % 2 ? "ember" : "forest"}
                           radius="xl"
                           size={32}
                         >
@@ -215,7 +216,7 @@ export function DashboardPage({
                     </Group>
                     <Progress
                       value={Number(item.hours_percentage) * 100}
-                      color={index % 2 ? "#d2a587" : "#9b7de0"}
+                      color={index % 2 ? "#c7a17e" : "#718854"}
                       size={5}
                       radius="xl"
                     />
@@ -236,7 +237,7 @@ export function DashboardPage({
                 Contributors will appear after your first entry.
               </Text>
             )}
-            <Box mt={25} pt={17} style={{ borderTop: "1px solid #eeecf2" }}>
+            <Box mt={25} pt={17} style={{ borderTop: "1px solid #e2e1d7" }}>
               <Group justify="space-between">
                 <Text size="xs" c="dimmed">
                   Together, so far
@@ -257,7 +258,7 @@ export function DashboardPage({
               A complete picture of what everyone brings to the table.
             </Text>
           </Box>
-          <Badge variant="light" color="violet" tt="none" fw={500}>
+          <Badge variant="light" color="forest" tt="none" fw={500}>
             Shared perspective
           </Badge>
         </Group>
@@ -294,7 +295,7 @@ export function DashboardPage({
                       <Table.Td key={index}>
                         <Text
                           size="sm"
-                          c={Number(value) ? "#474058" : "#aaa5b4"}
+                          c={Number(value) ? "#3c4734" : "#666e5f"}
                         >
                           {money(value)}
                         </Text>
@@ -303,7 +304,7 @@ export function DashboardPage({
                   </Table.Tr>
                 ))}
                 {!!summary.contributions.length && (
-                  <Table.Tr bg="#faf9fc">
+                  <Table.Tr bg="#f3f1eb">
                     <Table.Td>
                       <Text size="sm" fw={600}>
                         Combined
@@ -369,7 +370,7 @@ export function DashboardPage({
             <Group justify="space-between">
               <Text fw={600}>Needs a little attention</Text>
               <Badge
-                color={state.pending.length ? "orange" : "teal"}
+                color={state.pending.length ? "ember" : "forest"}
                 variant="light"
                 size="sm"
               >
@@ -383,7 +384,7 @@ export function DashboardPage({
                     key={record.id}
                     justify="space-between"
                     variant="light"
-                    color="orange"
+                    color="ember"
                     rightSection={<IconArrowRight size={14} />}
                     onClick={() => onSelect(record)}
                   >
@@ -400,7 +401,7 @@ export function DashboardPage({
               </Stack>
             ) : (
               <Stack align="center" gap="sm" py={35}>
-                <ThemeIcon color="teal" variant="light" radius="xl" size={44}>
+                <ThemeIcon color="forest" variant="light" radius="xl" size={44}>
                   <IconCheck size={21} stroke={1.7} />
                 </ThemeIcon>
                 <Text size="sm" fw={500}>
@@ -426,10 +427,10 @@ export function DashboardPage({
       </Grid>
       <Group justify="space-between" pb="sm">
         <Text size="10px" c="dimmed" lts={1}>
-          LÁNDAR / MADE FOR MOVING FORWARD
+          LÁNDAR / BUSINESS OPERATIONS
         </Text>
-        <Text size="10px" c="dimmed">
-          A shared view. A stronger business.
+        <Text size="sm" c="dimmed" ff={brand.serif}>
+          Everything is better outside.
         </Text>
       </Group>
     </Stack>

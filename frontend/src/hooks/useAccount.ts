@@ -15,7 +15,7 @@ export function useAccount(onClose: () => void) {
       }),
     onSuccess: async (result) => {
       await client.invalidateQueries({ queryKey: ["me"] });
-      notifications.show({ message: result.message, color: "teal" });
+      notifications.show({ message: result.message, color: "forest" });
       onClose();
     },
   });

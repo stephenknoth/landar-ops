@@ -243,7 +243,7 @@ export function RecordsPage({
     <Stack gap={26}>
       <Group justify="space-between" align="flex-end">
         <Box>
-          <Text size="10px" c="violet.7" lts={1.7} fw={600} mb={10}>
+          <Text size="10px" c="forest.7" lts={1.7} fw={600} mb={10}>
             {meta.eyebrow}
           </Text>
           <Title order={1} size={30} lts={-1}>
@@ -372,7 +372,7 @@ export function RecordsPage({
         ) : (
           <Center py={65}>
             <Stack align="center" gap="sm">
-              <ThemeIcon size={55} radius="xl" variant="light" color="violet">
+              <ThemeIcon size={55} radius="xl" variant="light" color="forest">
                 <meta.icon size={25} stroke={1.4} />
               </ThemeIcon>
               <Text fw={500} mt="sm">
@@ -403,7 +403,7 @@ export function RecordsPage({
           justify="space-between"
           px="xl"
           py="lg"
-          style={{ borderTop: "1px solid #efedf3" }}
+          style={{ borderTop: "1px solid #e2e1d7" }}
         >
           <Text size="xs" c="dimmed">
             {state.filtered.length

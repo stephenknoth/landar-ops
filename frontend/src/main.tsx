@@ -8,6 +8,7 @@ import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
 import { App } from "./App";
 import { theme } from "./theme";
+import "./theme/fonts";
 
 const queryClient = new QueryClient({
   defaultOptions: {

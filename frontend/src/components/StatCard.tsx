@@ -6,7 +6,7 @@ export function StatCard({
   value,
   detail,
   icon: Icon,
-  color = "violet",
+  color = "forest",
 }: {
   label: string;
   value: string;
@@ -25,7 +25,7 @@ export function StatCard({
         </ThemeIcon>
       </Group>
       <Box mt={10}>
-        <Text fw={600} size="28px" lts={-1} c="#302d45">
+        <Text fw={600} size="28px" lts={-1} c="#262b24">
           {value}
         </Text>
         <Text size="xs" c="dimmed" mt={8}>

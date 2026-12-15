@@ -62,12 +62,12 @@ export function RecordTable({
                     : IconCube;
             const color =
               data.kind === "time"
-                ? "violet"
+                ? "forest"
                 : data.kind === "expense"
-                  ? "orange"
+                  ? "ember"
                   : data.kind === "revenue"
-                    ? "teal"
-                    : "blue";
+                    ? "forest"
+                    : "stone";
             const person =
               data.kind === "time"
                 ? data.partner
@@ -107,7 +107,7 @@ export function RecordTable({
                         fw={500}
                         size="sm"
                         ta="left"
-                        c="#363249"
+                        c="#333d2f"
                         style={{
                           background: "none",
                           border: 0,
@@ -143,11 +143,11 @@ export function RecordTable({
                     variant="light"
                     color={
                       status === "Approved" || status === "Paid"
-                        ? "teal"
+                        ? "forest"
                         : status === "Rejected"
                           ? "red"
                           : status === "Pending" || status === "Unpaid"
-                            ? "orange"
+                            ? "ember"
                             : color
                     }
                     size="sm"

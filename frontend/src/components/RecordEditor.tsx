@@ -67,7 +67,7 @@ export function RecordEditor({
               )}
             </Group>
             {protectedExpense && (
-              <Alert color="blue">
+              <Alert color="stone">
                 This expense has an administrator decision. An admin can edit or
                 delete it.
               </Alert>
@@ -165,20 +165,20 @@ export function RecordEditor({
               })}
             </Grid>
             {draft.kind === "time" && (
-              <Paper bg="violet.0" p="md" radius="md">
+              <Paper bg="forest.0" p="md" radius="md">
                 <Group justify="space-between">
                   <Text size="sm">Time contribution value</Text>
-                  <Text fw={600} c="violet.8">
+                  <Text fw={600} c="forest.8">
                     {money(Number(draft.hours) * Number(draft.hourly_rate))}
                   </Text>
                 </Group>
               </Paper>
             )}
             {draft.kind === "revenue" && (
-              <Paper bg="violet.0" p="md" radius="md">
+              <Paper bg="forest.0" p="md" radius="md">
                 <Group justify="space-between">
                   <Text size="sm">Project contribution</Text>
-                  <Text fw={600} c="violet.8">
+                  <Text fw={600} c="forest.8">
                     {money(
                       Number(draft.amount_received) -
                         Number(draft.direct_expenses) -
