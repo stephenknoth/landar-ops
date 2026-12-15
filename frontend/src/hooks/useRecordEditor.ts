@@ -7,7 +7,7 @@ type EntryKey<T = Entry> = T extends Entry ? keyof T : never;
 export interface FieldDefinition {
   key: EntryKey;
   label: string;
-  type?: "date" | "money" | "number" | "url" | "textarea";
+  type?: "date" | "money" | "number" | "url" | "textarea" | "payment-method";
   required?: boolean;
   options?: string[];
   people?: boolean;
@@ -38,6 +38,12 @@ export const fields: Record<Kind, FieldDefinition[]> = {
   ],
   expense: [
     { key: "date", label: "Date", type: "date", required: true },
+    {
+      key: "payment_method_id",
+      label: "Payment method",
+      type: "payment-method",
+      hint: "Prefills payer and source; both can be changed.",
+    },
     { key: "paid_by", label: "Paid by", people: true, required: true },
     { key: "vendor", label: "Vendor", required: true },
     { key: "category", label: "Category", required: true },
@@ -178,6 +184,7 @@ function initialEntry(kind: Kind, user: User): Entry {
         project: "",
         description: "",
         amount: "",
+        payment_method_id: null,
         payment_source: "Business",
         financial_treatment: "Business Expense",
         reimbursement_status: "Not applicable",
@@ -224,7 +231,7 @@ export function useRecordEditor(
   user: User,
   onClose: () => void,
 ) {
-  const { save, remove, records } = useWorkspace();
+  const { save, remove, records, paymentMethods } = useWorkspace();
   const [draft, setDraft] = useState<Entry>(
     () => state.record?.data ?? initialEntry(state.kind, user),
   );
@@ -238,6 +245,22 @@ export function useRecordEditor(
     ["Approved", "Paid", "Rejected"].includes(
       state.record.data.reimbursement_status,
     );
+  const originalMethodId =
+    state.record?.data.kind === "expense"
+      ? state.record.data.payment_method_id
+      : null;
+  const methodOptions = (paymentMethods.data ?? [])
+    .filter(
+      (method) =>
+        method.active ||
+        method.id === originalMethodId ||
+        (draft.kind === "expense" && method.id === draft.payment_method_id),
+    )
+    .map((method) => ({
+      value: String(method.id),
+      label: method.name + (method.active ? "" : " (inactive)"),
+      disabled: !method.active && method.id !== originalMethodId,
+    }));
   const people = [
     ...new Set(
       [
@@ -261,6 +284,26 @@ export function useRecordEditor(
   ].sort();
   const setField = (key: EntryKey, value: string) => {
     setDraft((previous) => {
+      if (previous.kind === "expense" && key === "payment_method_id") {
+        if (!value) return { ...previous, payment_method_id: null };
+        const method = paymentMethods.data?.find(
+          (item) => String(item.id) === value,
+        );
+        if (!method || method.id === previous.payment_method_id)
+          return previous;
+        return {
+          ...previous,
+          payment_method_id: method.id,
+          paid_by: method.default_paid_by || previous.paid_by,
+          payment_source: method.payment_source,
+          ...(method.payment_source === "Business"
+            ? {
+                financial_treatment: "Business Expense" as const,
+                reimbursement_status: "Not applicable" as const,
+              }
+            : {}),
+        };
+      }
       if (previous.kind === "expense" && key === "financial_treatment") {
         return {
           ...previous,
@@ -316,6 +359,8 @@ export function useRecordEditor(
     setConfirmDiscard,
     close,
     people,
+    paymentMethods,
+    methodOptions,
     protectedExpense,
   };
 }

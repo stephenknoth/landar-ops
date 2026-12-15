@@ -72,6 +72,17 @@ export function RecordEditor({
                 delete it.
               </Alert>
             )}
+            {draft.kind === "expense" && editor.paymentMethods.error && (
+              <Alert color="red" title="Payment methods unavailable">
+                {editor.paymentMethods.error.message}
+                <Button
+                  variant="subtle"
+                  onClick={() => void editor.paymentMethods.refetch()}
+                >
+                  Retry
+                </Button>
+              </Alert>
+            )}
             <Grid gutter="md">
               {fields[state.kind].map((field) => {
                 const value = String(
@@ -92,7 +103,23 @@ export function RecordEditor({
                     span={{ base: 12, sm: field.type === "textarea" ? 12 : 6 }}
                     key={field.key}
                   >
-                    {field.options ? (
+                    {field.type === "payment-method" ? (
+                      <Select
+                        {...shared}
+                        value={value || null}
+                        data={editor.methodOptions}
+                        placeholder="Unassigned"
+                        clearable
+                        searchable
+                        disabled={
+                          shared.disabled ||
+                          editor.paymentMethods.isPending ||
+                          !!editor.paymentMethods.error
+                        }
+                        onChange={(next) => shared.onChange(next ?? "")}
+                        nothingFoundMessage="No active payment methods"
+                      />
+                    ) : field.options ? (
                       <Select
                         {...shared}
                         onChange={(next) => shared.onChange(next ?? "")}

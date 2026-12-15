@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import { api, refreshWorkspace } from "./api";
 import type { BusinessRecord, Entry, Summary } from "./types";
+import { usePaymentMethods } from "./usePaymentMethods";
 
 export function useWorkspace(start = "", end = "") {
   const client = useQueryClient();
+  const paymentMethods = usePaymentMethods();
   const records = useQuery({
     queryKey: ["records"],
     queryFn: () => api<BusinessRecord[]>("/records"),
@@ -52,5 +54,5 @@ export function useWorkspace(start = "", end = "") {
         color: "red",
       }),
   });
-  return { records, summary, save, remove };
+  return { records, summary, save, remove, paymentMethods };
 }

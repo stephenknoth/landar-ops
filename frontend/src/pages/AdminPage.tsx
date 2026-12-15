@@ -16,6 +16,7 @@ import {
 } from "@mantine/core";
 import {
   IconAdjustments,
+  IconCreditCard,
   IconArrowUpRight,
   IconHistory,
   IconPlus,
@@ -26,6 +27,7 @@ import {
 import { useAdmin } from "../hooks/useAdmin";
 import { useAdminPage } from "../hooks/useAdminPage";
 import { UserEditor } from "../components/UserEditor";
+import { PaymentMethodsPanel } from "../components/PaymentMethodsPanel";
 import type { User } from "../hooks/types";
 
 export function AdminPage({ user }: { user: User }) {
@@ -57,6 +59,12 @@ export function AdminPage({ user }: { user: User }) {
         <Tabs.List mb="md">
           <Tabs.Tab value="users" leftSection={<IconUsers size={16} />}>
             Users
+          </Tabs.Tab>
+          <Tabs.Tab
+            value="payment-methods"
+            leftSection={<IconCreditCard size={16} />}
+          >
+            Payment methods
           </Tabs.Tab>
           <Tabs.Tab value="activity" leftSection={<IconHistory size={16} />}>
             Activity history
@@ -185,6 +193,9 @@ export function AdminPage({ user }: { user: User }) {
               </Box>
             )}
           </Paper>
+        </Tabs.Panel>
+        <Tabs.Panel value="payment-methods">
+          <PaymentMethodsPanel />
         </Tabs.Panel>
         <Tabs.Panel value="activity">
           <Paper>

@@ -76,6 +76,7 @@ Agents must respect this monorepo layout and place new files strictly inside the
 
 ### 4. General
 - Do NOT write excessive tests or tests that only validate static functionality.
+- Keep UI testing to the absolute bare minimum (important!)
 
 ---
 

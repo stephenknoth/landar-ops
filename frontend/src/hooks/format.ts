@@ -1,4 +1,4 @@
-import type { BusinessRecord } from "./types";
+import type { BusinessRecord, PaymentMethod } from "./types";
 
 export function money(value: string | number): string {
   return new Intl.NumberFormat("en-US", {
@@ -48,10 +48,23 @@ export function recordValue(record: BusinessRecord): string {
   }
 }
 
-export function exportCsv(records: BusinessRecord[], filename: string): void {
+export function exportCsv(
+  records: BusinessRecord[],
+  filename: string,
+  paymentMethods: PaymentMethod[] = [],
+): void {
   if (!records.length) return;
   const exported = records.map(({ data }) => ({
     ...data,
+    ...(data.kind === "expense"
+      ? {
+          payment_method: data.payment_method_id
+            ? (paymentMethods.find(
+                (method) => method.id === data.payment_method_id,
+              )?.name ?? `Method #${data.payment_method_id}`)
+            : "",
+        }
+      : {}),
     ...(data.kind === "time"
       ? {
           time_contribution_value: (

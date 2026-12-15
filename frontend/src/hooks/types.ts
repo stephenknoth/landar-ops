@@ -8,6 +8,17 @@ export interface User {
 }
 export type Kind = "time" | "expense" | "revenue" | "asset";
 export type Money = string;
+export interface PaymentMethodInput {
+  name: string;
+  default_paid_by: string;
+  payment_source: "Business" | "Personal";
+  active: boolean;
+}
+export interface PaymentMethod extends PaymentMethodInput {
+  id: number;
+  revision: number;
+  updated_at: string;
+}
 interface DatedEntry {
   date: string;
   notes: string;
@@ -30,6 +41,7 @@ export interface ExpenseEntry extends DatedEntry {
   project: string;
   description: string;
   amount: Money;
+  payment_method_id: number | null;
   payment_source: "Business" | "Personal";
   financial_treatment:
     "Business Expense" | "Reimbursement" | "Capital Contribution";

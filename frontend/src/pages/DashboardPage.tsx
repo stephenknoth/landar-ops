@@ -225,7 +225,11 @@ export function DashboardPage({
             {state.records.error ? (
               <Alert color="red">{state.records.error.message}</Alert>
             ) : state.activity.length ? (
-              <RecordTable records={state.activity} onSelect={onSelect} />
+              <RecordTable
+                records={state.activity}
+                onSelect={onSelect}
+                paymentMethods={state.paymentMethods.data ?? []}
+              />
             ) : (
               <Text c="dimmed" size="sm" py="md">
                 No records in this period.

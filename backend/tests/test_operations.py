@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import TypeAdapter
 
 from app.main import app
-from app.models.schemas import AuditEntry, Record, Summary, User
+from app.models.schemas import AuditEntry, ExpenseEntry, PaymentMethod, Record, Summary, User
 
 
 @pytest.fixture
@@ -38,6 +38,7 @@ def admin(client: TestClient) -> TestClient:
 def test_setup_and_workbook_import(client: TestClient) -> None:
     """Close first-run setup and preserve the workbook's exact contributions."""
     assert client.get("/api/records").status_code == 401
+    assert client.get("/api/payment-methods").status_code == 401
     response = client.post(
         "/api/auth/setup",
         json={
@@ -384,3 +385,199 @@ def test_validation_csrf_and_login_throttling(admin: TestClient) -> None:
         ).status_code
         == 429
     )
+
+
+def test_payment_method_configuration_and_member_access(admin: TestClient) -> None:
+    """Members can select methods but only administrators configure them."""
+    method = PaymentMethod.model_validate(
+        admin.post(
+            "/api/admin/payment-methods",
+            json={
+                "name": "REI credit card",
+                "default_paid_by": "Annalou",
+                "payment_source": "Personal",
+            },
+        ).json()
+    )
+    assert method.active and method.revision == 1
+    assert (
+        admin.post(
+            "/api/admin/payment-methods",
+            json={
+                "name": " rei CREDIT CARD ",
+                "payment_source": "Personal",
+            },
+        ).status_code
+        == 409
+    )
+    assert (
+        admin.post(
+            "/api/admin/payment-methods",
+            json={
+                "name": "  ",
+                "payment_source": "Business",
+            },
+        ).status_code
+        == 422
+    )
+    admin.post(
+        "/api/admin/users",
+        json={
+            "name": "Member",
+            "email": "member@example.com",
+            "password": "test-member-password",
+        },
+    )
+    admin.post("/api/auth/logout")
+    admin.post(
+        "/api/auth/login", json={"email": "member@example.com", "password": "test-member-password"}
+    )
+    listed = TypeAdapter(list[PaymentMethod]).validate_python(
+        admin.get("/api/payment-methods").json()
+    )
+    assert listed == [method]
+    assert (
+        admin.post(
+            "/api/admin/payment-methods",
+            json={
+                "name": "Other card",
+                "payment_source": "Business",
+            },
+        ).status_code
+        == 403
+    )
+    assert (
+        admin.put(
+            f"/api/admin/payment-methods/{method.id}",
+            json={
+                "name": method.name,
+                "payment_source": "Personal",
+                "active": False,
+                "revision": 1,
+            },
+        ).status_code
+        == 403
+    )
+    response = admin.post(
+        "/api/records",
+        json={
+            "kind": "expense",
+            "date": "2026-12-14",
+            "paid_by": "Nathalie",
+            "vendor": "Supplier",
+            "category": "Equipment",
+            "amount": "10.00",
+            "payment_method_id": method.id,
+            "payment_source": "Business",
+            "financial_treatment": "Business Expense",
+            "reimbursement_status": "Not applicable",
+        },
+    )
+    record = Record.model_validate(response.json())
+    assert isinstance(record.data, ExpenseEntry)
+    assert record.data.payment_method_id == method.id
+    assert record.data.paid_by == "Nathalie" and record.data.payment_source == "Business"
+
+
+def test_inactive_methods_preserve_history_and_block_new_assignments(admin: TestClient) -> None:
+    """Preserve historical values through renames and deactivation, with revision checks."""
+    method = PaymentMethod.model_validate(
+        admin.post(
+            "/api/admin/payment-methods",
+            json={
+                "name": "REI credit card",
+                "default_paid_by": "Annalou",
+                "payment_source": "Personal",
+            },
+        ).json()
+    )
+    expense: dict[str, str | int | None] = {
+        "kind": "expense",
+        "date": "2026-12-14",
+        "paid_by": "Annalou",
+        "vendor": "Supplier",
+        "category": "Equipment",
+        "amount": "10.00",
+        "payment_method_id": method.id,
+        "payment_source": "Personal",
+        "financial_treatment": "Business Expense",
+        "reimbursement_status": "Not applicable",
+    }
+    record = Record.model_validate(admin.post("/api/records", json=expense).json())
+    expense["payment_method_id"] = None
+    unassigned = Record.model_validate(admin.post("/api/records", json=expense).json())
+    updated_method = PaymentMethod.model_validate(
+        admin.put(
+            f"/api/admin/payment-methods/{method.id}",
+            json={
+                "name": "Old REI card",
+                "default_paid_by": "Business",
+                "payment_source": "Business",
+                "active": False,
+                "revision": 1,
+            },
+        ).json()
+    )
+    assert updated_method.revision == 2
+    listed = TypeAdapter(list[Record]).validate_python(
+        admin.get("/api/records?kind=expense").json()
+    )
+    historical = next(item for item in listed if item.id == record.id)
+    assert isinstance(historical.data, ExpenseEntry)
+    assert historical.data.payment_method_id == method.id
+    assert historical.data.paid_by == "Annalou" and historical.data.payment_source == "Personal"
+    assert historical.revision == 1
+    assert TypeAdapter(list[PaymentMethod]).validate_python(
+        admin.get("/api/payment-methods").json()
+    ) == [updated_method]
+    expense["payment_method_id"] = method.id
+    assert admin.post("/api/records", json=expense).status_code == 422
+    assert (
+        admin.put(
+            f"/api/records/{unassigned.id}", json={"data": expense, "revision": 1}
+        ).status_code
+        == 422
+    )
+    expense["notes"] = "Updated notes with historical method retained"
+    assert (
+        admin.put(f"/api/records/{record.id}", json={"data": expense, "revision": 1}).status_code
+        == 200
+    )
+    expense["payment_method_id"] = 99999
+    assert admin.post("/api/records", json=expense).status_code == 422
+    assert (
+        admin.put(
+            f"/api/records/{unassigned.id}", json={"data": expense, "revision": 1}
+        ).status_code
+        == 422
+    )
+    assert (
+        admin.put(
+            f"/api/admin/payment-methods/{method.id}",
+            json={
+                "name": "Stale rename",
+                "payment_source": "Personal",
+                "revision": 1,
+            },
+        ).status_code
+        == 409
+    )
+    assert (
+        admin.put(
+            f"/api/admin/payment-methods/{method.id}",
+            json={
+                "name": updated_method.name,
+                "payment_source": "Personal",
+                "active": True,
+                "revision": 2,
+            },
+        ).status_code
+        == 200
+    )
+    expense["payment_method_id"] = method.id
+    assert admin.post("/api/records", json=expense).status_code == 201
+    expense.pop("payment_method_id")
+    legacy = Record.model_validate(admin.post("/api/records", json=expense).json())
+    assert isinstance(legacy.data, ExpenseEntry) and legacy.data.payment_method_id is None
+    audit = TypeAdapter(list[AuditEntry]).validate_python(admin.get("/api/admin/audit").json())
+    assert any(item.action == "Payment method deactivated" for item in audit)

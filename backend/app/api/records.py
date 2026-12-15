@@ -41,6 +41,18 @@ def create_record(data: Entry = Body(), user: User = Depends(current_user)) -> R
     ):
         raise HTTPException(403, "Only administrators can approve, reject or pay reimbursements.")
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if isinstance(data, ExpenseEntry) and data.payment_method_id is not None:
+            method = db.execute(
+                "SELECT active FROM payment_methods WHERE id = ?", (data.payment_method_id,)
+            ).fetchone()
+            if not method:
+                raise HTTPException(422, "The selected payment method does not exist.")
+            if not method["active"]:
+                raise HTTPException(
+                    422,
+                    "The selected payment method is inactive. Choose an active method or leave it unassigned.",
+                )
         cursor = db.execute(
             "INSERT INTO records(kind, payload, created_by, updated_by) VALUES (?, ?, ?, ?)",
             (
@@ -74,6 +86,21 @@ def update_record(
         data = payload.data
         if old.data.kind != data.kind:
             raise HTTPException(422, "A record's type cannot be changed.")
+        if isinstance(data, ExpenseEntry) and data.payment_method_id is not None:
+            method = db.execute(
+                "SELECT active FROM payment_methods WHERE id = ?", (data.payment_method_id,)
+            ).fetchone()
+            if not method:
+                raise HTTPException(422, "The selected payment method does not exist.")
+            if (
+                not method["active"]
+                and isinstance(old.data, ExpenseEntry)
+                and old.data.payment_method_id != data.payment_method_id
+            ):
+                raise HTTPException(
+                    422,
+                    "The selected payment method is inactive. Choose an active method or leave it unassigned.",
+                )
         if (
             isinstance(data, ExpenseEntry)
             and isinstance(old.data, ExpenseEntry)

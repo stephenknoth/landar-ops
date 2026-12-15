@@ -49,6 +49,7 @@ The database is created at `backend/data/landar.sqlite3`. Its path can be overri
 - Create, view, edit, and delete time, expense, revenue, and asset records using the workbook's fields.
 - Search the entire workspace, or filter each register by text, category/stream, and dates; sort, paginate, and export filtered records to CSV.
 - Receipt links, exact decimal financial calculations, automatic time value and project contribution, and clear empty/loading/error states.
+- Optional expense payment methods, managed under **Administration → Payment methods**. Methods have a name, optional default payer, Personal/Business source, and active status. Selecting a method prefills payer/source; users can override those defaults. Inactive methods stay linked to historical expenses but cannot be newly assigned. Renaming or changing defaults never rewrites historical expense amounts, payers, or funding sources. Expenses can be searched, filtered, and exported by payment method.
 - Administrator and member accounts. All active users can view and edit shared business records, including records created by other people.
 - Administrator-only user creation, role changes, account deactivation/reactivation, password resets, and audit history. Administrator-only reimbursement decisions; decided expenses require an administrator to change or delete them, protecting approved amounts.
 - Revocable server-side sessions in HTTP-only cookies, scrypt password hashing, login throttling, same-origin mutation checks, account session revocation, and protection against accidental concurrent overwrites.
@@ -106,6 +107,8 @@ npm run build
 ```
 
 Backend tests cover setup and workbook totals, shared editing and concurrency, role boundaries, reimbursement integrity, financial arithmetic, date filters, asset value semantics, account/session revocation, input validation, same-origin protection, and login throttling. Frontend tests cover mutation-driven refetches, preserving unsaved edits after conflicts, and reimbursement form transitions.
+
+Payment-method regression tests cover administrator-only configuration, member lookup and expense assignment, duplicate names, stale configuration edits, inactive method handling, preserved historical values, optional legacy assignments, defaults, and manual overrides. The payment-method table is added automatically at startup; existing expense payloads remain valid without a method. Historical records store a stable method ID and display its current name. Methods are deactivated rather than deleted.
 
 ## Production serving
 

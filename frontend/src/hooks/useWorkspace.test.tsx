@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkspace } from "./useWorkspace";
 import { useRecordEditor } from "./useRecordEditor";
 import { useDashboard } from "./useDashboard";
-import type { BusinessRecord, ExpenseEntry, Summary, User } from "./types";
+import type {
+  BusinessRecord,
+  ExpenseEntry,
+  PaymentMethod,
+  Summary,
+  User,
+} from "./types";
 
 const user: User = {
   id: 2,
@@ -90,7 +96,13 @@ describe("shared record flows", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
-        Response.json(url.includes("/summary") ? emptySummary : records),
+        Response.json(
+          url.includes("/summary")
+            ? emptySummary
+            : url.includes("/payment-methods")
+              ? []
+              : records,
+        ),
       ),
     );
     const { wrapper, client } = testProvider();
@@ -116,6 +128,7 @@ describe("shared record flows", () => {
       project: "",
       description: "",
       amount: "25.10",
+      payment_method_id: null,
       payment_source: "Business",
       financial_treatment: "Business Expense",
       reimbursement_status: "Not applicable",
@@ -133,6 +146,7 @@ describe("shared record flows", () => {
     };
     let saved = false;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/payment-methods")) return Response.json([]);
       if (init?.method === "POST") {
         saved = true;
         return Response.json(stored, { status: 201 });
@@ -248,6 +262,164 @@ describe("shared record flows", () => {
       reimbursement_status: "Not applicable",
     });
     await waitFor(() => expect(result.current.save.isPending).toBe(false));
+    client.clear();
+  });
+});
+
+describe("payment methods on expenses", () => {
+  it("prefills payer and source on selection, allows overrides, and normalizes business funding", async () => {
+    const methods: PaymentMethod[] = [
+      {
+        id: 1,
+        name: "REI credit card",
+        default_paid_by: "Annalou",
+        payment_source: "Personal",
+        active: true,
+        revision: 1,
+        updated_at: "2026-12-14T12:00:00Z",
+      },
+      {
+        id: 2,
+        name: "Business checking",
+        default_paid_by: "",
+        payment_source: "Business",
+        active: true,
+        revision: 1,
+        updated_at: "2026-12-14T12:00:00Z",
+      },
+      {
+        id: 3,
+        name: "Old card",
+        default_paid_by: "Annalou",
+        payment_source: "Personal",
+        active: false,
+        revision: 1,
+        updated_at: "2026-12-14T12:00:00Z",
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.includes("/payment-methods")
+            ? methods
+            : url.includes("/summary")
+              ? emptySummary
+              : [],
+        ),
+      ),
+    );
+    const { wrapper, client } = testProvider();
+    const { result } = renderHook(
+      () => useRecordEditor({ kind: "expense" }, user, vi.fn()),
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.paymentMethods.isSuccess).toBe(true),
+    );
+    expect(result.current.methodOptions.map((option) => option.value)).toEqual([
+      "1",
+      "2",
+    ]);
+    act(() => result.current.setField("payment_method_id", "1"));
+    expect(result.current.draft).toMatchObject({
+      payment_method_id: 1,
+      paid_by: "Annalou",
+      payment_source: "Personal",
+    });
+    act(() => result.current.setField("paid_by", "Nathalie"));
+    act(() => result.current.setField("financial_treatment", "Reimbursement"));
+    act(() => result.current.setField("payment_method_id", "2"));
+    expect(result.current.draft).toMatchObject({
+      payment_method_id: 2,
+      paid_by: "Nathalie",
+      payment_source: "Business",
+      financial_treatment: "Business Expense",
+      reimbursement_status: "Not applicable",
+    });
+    act(() => result.current.setField("payment_source", "Personal"));
+    expect(result.current.draft).toMatchObject({
+      payment_method_id: 2,
+      payment_source: "Personal",
+    });
+    act(() => result.current.setField("payment_method_id", ""));
+    expect(result.current.draft).toMatchObject({
+      payment_method_id: null,
+      paid_by: "Nathalie",
+      payment_source: "Personal",
+    });
+    client.clear();
+  });
+
+  it("retains an inactive historical method and preserves expense values when method defaults change", async () => {
+    const method: PaymentMethod = {
+      id: 1,
+      name: "Old REI card",
+      default_paid_by: "Other payer",
+      payment_source: "Business",
+      active: false,
+      revision: 2,
+      updated_at: "2026-12-14T12:00:00Z",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.includes("/payment-methods")
+            ? [method]
+            : url.includes("/summary")
+              ? emptySummary
+              : [],
+        ),
+      ),
+    );
+    const record: BusinessRecord = {
+      id: 3,
+      created_by: 1,
+      updated_by: 1,
+      revision: 1,
+      source: "Application",
+      updated_at: "2026-12-14T12:00:00Z",
+      data: {
+        kind: "expense",
+        date: "2026-12-14",
+        paid_by: "Annalou",
+        vendor: "Supplier",
+        category: "Equipment",
+        project: "",
+        description: "",
+        amount: "100.00",
+        payment_method_id: 1,
+        payment_source: "Personal",
+        financial_treatment: "Business Expense",
+        reimbursement_status: "Not applicable",
+        receipt_link: "",
+        notes: "",
+      },
+    };
+    const { wrapper, client } = testProvider();
+    const { result } = renderHook(
+      () => useRecordEditor({ kind: "expense", record }, user, vi.fn()),
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.paymentMethods.isSuccess).toBe(true),
+    );
+    expect(result.current.methodOptions).toEqual([
+      { value: "1", label: "Old REI card (inactive)", disabled: false },
+    ]);
+    expect(result.current.draft).toMatchObject({
+      paid_by: "Annalou",
+      payment_source: "Personal",
+      payment_method_id: 1,
+    });
+    act(() => result.current.setField("notes", "Updated historical expense"));
+    expect(result.current.draft).toMatchObject({
+      paid_by: "Annalou",
+      payment_source: "Personal",
+      payment_method_id: 1,
+      notes: "Updated historical expense",
+    });
     client.clear();
   });
 });

@@ -271,8 +271,19 @@ export function RecordsPage({
             variant="default"
             size="xs"
             leftSection={<IconDownload size={14} />}
-            disabled={!state.filtered.length}
-            onClick={() => exportCsv(state.filtered, `landar-${kind}`)}
+            disabled={
+              !state.filtered.length ||
+              (kind === "expense" &&
+                (state.paymentMethods.isPending ||
+                  !!state.paymentMethods.error))
+            }
+            onClick={() =>
+              exportCsv(
+                state.filtered,
+                `landar-${kind}`,
+                state.paymentMethods.data ?? [],
+              )
+            }
           >
             Export CSV
           </Button>
@@ -302,6 +313,27 @@ export function RecordsPage({
             clearable
             w={170}
           />
+          {kind === "expense" && (
+            <Select
+              aria-label="Filter payment method"
+              placeholder="All payment methods"
+              clearable
+              searchable
+              w={190}
+              value={state.method}
+              onChange={(value) => {
+                state.setMethod(value);
+                state.setPage(1);
+              }}
+              data={[
+                { value: "unassigned", label: "Unassigned" },
+                ...(state.paymentMethods.data ?? []).map((method) => ({
+                  value: String(method.id),
+                  label: method.name + (method.active ? "" : " (inactive)"),
+                })),
+              ]}
+            />
+          )}
           <TextInput
             label="From"
             type="date"
@@ -330,6 +362,22 @@ export function RecordsPage({
             w={140}
           />
         </Group>
+        {kind === "expense" && state.paymentMethods.error && (
+          <Alert
+            color="red"
+            mx="md"
+            mb="sm"
+            title="Payment methods unavailable"
+          >
+            {state.paymentMethods.error.message}
+            <Button
+              variant="subtle"
+              onClick={() => void state.paymentMethods.refetch()}
+            >
+              Retry
+            </Button>
+          </Alert>
+        )}
         {state.recordsQuery.isPending ? (
           <Stack p="md">
             {[1, 2, 3].map((index) => (
@@ -352,6 +400,7 @@ export function RecordsPage({
               records={state.visible}
               kind={kind}
               onSelect={onSelect}
+              paymentMethods={state.paymentMethods.data ?? []}
             />
           </Box>
         ) : (

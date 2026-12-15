@@ -6,6 +6,7 @@ export function useRecordList(kind?: Kind) {
   const workspace = useWorkspace();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
+  const [method, setMethod] = useState<string | null>(null);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [page, setPage] = useState(1);
@@ -28,12 +29,24 @@ export function useRecordList(kind?: Kind) {
     .filter(({ data }) => {
       const date = data.kind === "asset" ? data.purchase_date : data.date;
       return (
-        Object.values(data).some((value) =>
+        [
+          ...Object.values(data),
+          data.kind === "expense"
+            ? (workspace.paymentMethods.data?.find(
+                (item) => item.id === data.payment_method_id,
+              )?.name ?? "")
+            : "",
+        ].some((value) =>
           String(value).toLowerCase().includes(search.toLowerCase()),
         ) &&
         (!category ||
           (data.kind === "revenue" ? data.revenue_stream : data.category) ===
             category) &&
+        (!method ||
+          (data.kind === "expense" &&
+            (method === "unassigned"
+              ? data.payment_method_id == null
+              : String(data.payment_method_id) === method))) &&
         (!start || date >= start) &&
         (!end || date <= end)
       );
@@ -56,6 +69,7 @@ export function useRecordList(kind?: Kind) {
   const clear = () => {
     setSearch("");
     setCategory(null);
+    setMethod(null);
     setStart("");
     setEnd("");
     setPage(1);
@@ -70,6 +84,8 @@ export function useRecordList(kind?: Kind) {
     setSearch,
     category,
     setCategory,
+    method,
+    setMethod,
     start,
     setStart,
     end,

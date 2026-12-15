@@ -54,6 +54,15 @@ def initialize() -> None:
             CREATE TABLE IF NOT EXISTS login_attempts (
                 identifier TEXT PRIMARY KEY, failures INTEGER NOT NULL, expires_at INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS payment_methods (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                default_paid_by TEXT NOT NULL DEFAULT '',
+                payment_source TEXT NOT NULL CHECK(payment_source IN ('Business', 'Personal')),
+                active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
+                revision INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
         """)
         if not db.execute("SELECT 1 FROM metadata WHERE key = 'workbook_import'").fetchone():
             for partner, category in [

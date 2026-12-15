@@ -15,16 +15,18 @@ import {
   IconTrendingUp,
 } from "@tabler/icons-react";
 import { dateLabel, recordTitle, recordValue } from "../hooks/format";
-import type { BusinessRecord, Kind } from "../hooks/types";
+import type { BusinessRecord, Kind, PaymentMethod } from "../hooks/types";
 
 export function RecordTable({
   records,
   onSelect,
   kind,
+  paymentMethods = [],
 }: {
   records: BusinessRecord[];
   onSelect: (record: BusinessRecord) => void;
   kind?: Kind;
+  paymentMethods?: PaymentMethod[];
 }) {
   return (
     <Table.ScrollContainer minWidth={620}>
@@ -43,6 +45,7 @@ export function RecordTable({
             <Table.Th>{kind === "asset" ? "Owner" : "Person"}</Table.Th>
             <Table.Th>{kind === "asset" ? "Purchased" : "Date"}</Table.Th>
             <Table.Th>{kind === "time" ? "Hours" : "Amount"}</Table.Th>
+            {kind === "expense" && <Table.Th>Payment method</Table.Th>}
             <Table.Th>
               {kind === "time" ? "Category" : "Status / type"}
             </Table.Th>
@@ -138,6 +141,17 @@ export function RecordTable({
                     {recordValue(record)}
                   </Text>
                 </Table.Td>
+                {kind === "expense" && (
+                  <Table.Td>
+                    <Text size="sm">
+                      {data.kind === "expense" && data.payment_method_id
+                        ? (paymentMethods.find(
+                            (method) => method.id === data.payment_method_id,
+                          )?.name ?? `Method #${data.payment_method_id}`)
+                        : "—"}
+                    </Text>
+                  </Table.Td>
+                )}
                 <Table.Td>
                   <Badge
                     variant="light"

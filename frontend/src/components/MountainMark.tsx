@@ -1,5 +1,5 @@
 import { Box } from "@mantine/core";
-import mountainMark from "../theme/assets/mountain-mark.svg";
+import mountainMark from "../theme/assets/mountain-mark.svg?no-inline";
 
 export function MountainMark({
   width = 52,
@@ -18,8 +18,8 @@ export function MountainMark({
         display: "block",
         flexShrink: 0,
         backgroundColor: color,
-        maskImage: `url(${mountainMark})`,
-        WebkitMaskImage: `url(${mountainMark})`,
+        maskImage: `url("${mountainMark}")`,
+        WebkitMaskImage: `url("${mountainMark}")`,
         maskSize: "contain",
         WebkitMaskSize: "contain",
         maskRepeat: "no-repeat",

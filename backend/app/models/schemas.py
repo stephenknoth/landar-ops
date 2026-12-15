@@ -84,6 +84,29 @@ class Message(Model):
     message: str
 
 
+class PaymentMethodInput(Model):
+    """Administrator-configured payment method and expense defaults."""
+
+    name: Name
+    default_paid_by: str = Field(default="", max_length=120)
+    payment_source: Literal["Business", "Personal"]
+    active: bool = True
+
+
+class PaymentMethodUpdate(PaymentMethodInput):
+    """Update method defaults without overwriting another administrator's edit."""
+
+    revision: int = Field(ge=1)
+
+
+class PaymentMethod(PaymentMethodInput):
+    """Persisted method, retained when inactive for historical expenses."""
+
+    id: int
+    revision: int
+    updated_at: str
+
+
 class TimeEntry(Model):
     """Time contribution and compensation."""
 
@@ -110,6 +133,7 @@ class ExpenseEntry(Model):
     project: Text = ""
     description: Text = ""
     amount: Money
+    payment_method_id: int | None = Field(default=None, ge=1, strict=True)
     payment_source: Literal["Business", "Personal"]
     financial_treatment: Literal["Business Expense", "Reimbursement", "Capital Contribution"]
     reimbursement_status: Literal["Not applicable", "Pending", "Approved", "Paid", "Rejected"]
