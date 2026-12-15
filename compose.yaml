@@ -1,0 +1,25 @@
+# Production uses the immutable image built by Actions, with no build on the VM.
+name: landar
+
+services:
+  web:
+    image: ${LANDAR_IMAGE:?Set LANDAR_IMAGE to the release image digest}
+    restart: unless-stopped
+    init: true
+    env_file:
+      - ${LANDAR_ENV_FILE:-/etc/landar/landar.env}
+    environment:
+      LANDAR_DB: /data/landar.sqlite3
+      LANDAR_FRONTEND: /app/frontend/dist
+      LANDAR_SECURE_COOKIES: "true"
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ${LANDAR_DATA_DIR:-/var/lib/landar}:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

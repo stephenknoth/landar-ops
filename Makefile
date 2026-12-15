@@ -159,3 +159,5 @@ check:
 	"$$NPM" run lint -- --fix
 	"$$NPM" run type-check
 	"$$NPM" test
+	cd "$$PROJECT_DIR"
+	for script in deploy/*.sh; do bash -n "$$script"; done

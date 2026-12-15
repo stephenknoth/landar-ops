@@ -112,6 +112,8 @@ Payment-method regression tests cover administrator-only configuration, member l
 
 ## Production serving
 
+For the GitHub Actions → Artifact Registry → Compute Engine deployment matching the finances repository, see [deployment setup](deploy/README.md). The production domain is `landar-ops.stephenknoth.com`, with its own Docker Compose project and persistent SQLite directory. Deployment stays disabled until `DEPLOY_ENABLED=true` and the required cloud/VM settings are configured.
+
 Build the frontend with `npm run build` from `frontend/`, then start FastAPI from `backend/`:
 
 ```bash

@@ -9,4 +9,8 @@ frontend/dist/
 frontend/*.tsbuildinfo
 frontend/test-results/
 .env
+.env.*
+!.env.example
+!.env.production.example
+gha-creds-*.json
 .run/

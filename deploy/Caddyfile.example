@@ -1,0 +1,11 @@
+landar-ops.stephenknoth.com {
+	encode zstd gzip
+
+	# Optional protection during initial setup. Generate HASH with
+	# `caddy hash-password`; remove basic_auth after creating the first administrator account.
+	basic_auth {
+		landar-admin HASH
+	}
+
+	reverse_proxy 127.0.0.1:8001
+}
