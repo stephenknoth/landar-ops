@@ -1,0 +1,137 @@
+"""Shared business records, administrator approvals and contribution totals."""
+
+from datetime import date
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+
+from app.core.database import connect
+from app.core.security import current_user
+from app.models.schemas import (
+    Entry,
+    ExpenseEntry,
+    Kind,
+    Message,
+    Record,
+    RecordUpdate,
+    Summary,
+    User,
+)
+from app.services.operations import audit, read_record, summarize
+
+router = APIRouter(prefix="/api", tags=["Operations"])
+
+
+@router.get("/records")
+def list_records(kind: Kind | None = None, user: User = Depends(current_user)) -> list[Record]:
+    """Return all shared business records, optionally filtered by domain."""
+    with connect() as db:
+        rows = db.execute(
+            "SELECT * FROM records WHERE (? IS NULL OR kind = ?) ORDER BY id DESC", (kind, kind)
+        )
+        return [read_record(row) for row in rows]
+
+
+@router.post("/records", status_code=201)
+def create_record(data: Entry = Body(), user: User = Depends(current_user)) -> Record:
+    """Create an attributed record and enforce administrator approval authority."""
+    if (
+        isinstance(data, ExpenseEntry)
+        and user.role != "admin"
+        and data.reimbursement_status in ("Approved", "Paid", "Rejected")
+    ):
+        raise HTTPException(403, "Only administrators can approve, reject or pay reimbursements.")
+    with connect() as db:
+        cursor = db.execute(
+            "INSERT INTO records(kind, payload, created_by, updated_by) VALUES (?, ?, ?, ?)",
+            (
+                data.kind,
+                data.model_dump_json(),
+                user.id,
+                user.id,
+            ),
+        )
+        audit(db, user, f"{data.kind.title()} record created", f"Record #{cursor.lastrowid}")
+        return read_record(
+            db.execute("SELECT * FROM records WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        )
+
+
+@router.put("/records/{record_id}")
+def update_record(
+    record_id: int, payload: RecordUpdate, user: User = Depends(current_user)
+) -> Record:
+    """Update a shared record without overwriting another user's newer edit."""
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM records WHERE id = ?", (record_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Record not found.")
+        old = read_record(row)
+        if old.revision != payload.revision:
+            raise HTTPException(
+                409, "This record was changed by another user. Refresh and try again."
+            )
+        data = payload.data
+        if old.data.kind != data.kind:
+            raise HTTPException(422, "A record's type cannot be changed.")
+        if (
+            isinstance(data, ExpenseEntry)
+            and isinstance(old.data, ExpenseEntry)
+            and user.role != "admin"
+        ):
+            if old.data.reimbursement_status in (
+                "Approved",
+                "Paid",
+                "Rejected",
+            ) or data.reimbursement_status in ("Approved", "Paid", "Rejected"):
+                if data != old.data:
+                    raise HTTPException(
+                        403, "An administrator must change an approved, paid or rejected expense."
+                    )
+        db.execute(
+            "UPDATE records SET payload = ?, updated_by = ?, revision = revision + 1, "
+            "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
+            (data.model_dump_json(), user.id, record_id),
+        )
+        audit(db, user, f"{data.kind.title()} record updated", f"Record #{record_id}")
+        return read_record(
+            db.execute("SELECT * FROM records WHERE id = ?", (record_id,)).fetchone()
+        )
+
+
+@router.delete("/records/{record_id}")
+def delete_record(
+    record_id: int, revision: int = Query(ge=1), user: User = Depends(current_user)
+) -> Message:
+    """Delete shared records with a revision check and a durable audit event."""
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM records WHERE id = ?", (record_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Record not found.")
+        old = read_record(row)
+        if old.revision != revision:
+            raise HTTPException(409, "This record changed. Refresh before deleting it.")
+        if (
+            isinstance(old.data, ExpenseEntry)
+            and old.data.reimbursement_status in ("Approved", "Paid", "Rejected")
+            and user.role != "admin"
+        ):
+            raise HTTPException(
+                403, "An administrator must delete an approved, paid or rejected expense."
+            )
+        db.execute("DELETE FROM records WHERE id = ?", (record_id,))
+        audit(db, user, f"{old.data.kind.title()} record deleted", f"Record #{record_id}")
+    return Message(message="Record deleted.")
+
+
+@router.get("/summary")
+def summary(
+    start: date | None = None, end: date | None = None, user: User = Depends(current_user)
+) -> Summary:
+    """Calculate date-bounded business activity and current asset holdings."""
+    if start and end and start > end:
+        raise HTTPException(422, "The start date must be before the end date.")
+    with connect() as db:
+        records = [read_record(row) for row in db.execute("SELECT * FROM records")]
+    return summarize(records, start, end)

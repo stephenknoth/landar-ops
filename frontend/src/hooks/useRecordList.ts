@@ -1,0 +1,84 @@
+import { useMemo, useState } from "react";
+import { useWorkspace } from "./useWorkspace";
+import type { Kind } from "./types";
+
+export function useRecordList(kind?: Kind) {
+  const workspace = useWorkspace();
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<string | null>(null);
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<string | null>("newest");
+  const records = useMemo(
+    () =>
+      (workspace.records.data ?? []).filter(
+        (record) => !kind || record.data.kind === kind,
+      ),
+    [workspace.records.data, kind],
+  );
+  const categories = [
+    ...new Set(
+      records.map(({ data }) =>
+        data.kind === "revenue" ? data.revenue_stream : data.category,
+      ),
+    ),
+  ].sort();
+  const filtered = records
+    .filter(({ data }) => {
+      const date = data.kind === "asset" ? data.purchase_date : data.date;
+      return (
+        Object.values(data).some((value) =>
+          String(value).toLowerCase().includes(search.toLowerCase()),
+        ) &&
+        (!category ||
+          (data.kind === "revenue" ? data.revenue_stream : data.category) ===
+            category) &&
+        (!start || date >= start) &&
+        (!end || date <= end)
+      );
+    })
+    .sort((a, b) => {
+      const first =
+        a.data.kind === "asset" ? a.data.purchase_date : a.data.date;
+      const second =
+        b.data.kind === "asset" ? b.data.purchase_date : b.data.date;
+      return (
+        (sort === "oldest"
+          ? first.localeCompare(second)
+          : second.localeCompare(first)) || b.id - a.id
+      );
+    });
+  const currentPage = Math.min(
+    page,
+    Math.max(1, Math.ceil(filtered.length / 10)),
+  );
+  const clear = () => {
+    setSearch("");
+    setCategory(null);
+    setStart("");
+    setEnd("");
+    setPage(1);
+  };
+  return {
+    ...workspace,
+    recordsQuery: workspace.records,
+    records,
+    filtered,
+    categories,
+    search,
+    setSearch,
+    category,
+    setCategory,
+    start,
+    setStart,
+    end,
+    setEnd,
+    sort,
+    setSort,
+    page: currentPage,
+    setPage,
+    visible: filtered.slice((currentPage - 1) * 10, currentPage * 10),
+    clear,
+  };
+}

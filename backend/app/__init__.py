@@ -1,0 +1,1 @@
+"""Lándar business operations application."""

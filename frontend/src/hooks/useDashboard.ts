@@ -1,0 +1,68 @@
+import { useState } from "react";
+import { localDate } from "./format";
+import { useWorkspace } from "./useWorkspace";
+
+export function useDashboard() {
+  const [period, setPeriod] = useState<string | null>("all");
+  const [chart, setChart] = useState("time");
+  const now = new Date();
+  const start =
+    period === "month"
+      ? localDate(new Date(now.getFullYear(), now.getMonth(), 1))
+      : period === "year"
+        ? `${now.getFullYear()}-01-01`
+        : "";
+  const end = period === "all" ? "" : localDate(now);
+  const workspace = useWorkspace(start, end);
+  const records = (workspace.records.data ?? []).filter(
+    ({ data }) =>
+      data.kind === "asset" ||
+      ((!start || data.date >= start) && (!end || data.date <= end)),
+  );
+  const pending = records.filter(
+    ({ data }) =>
+      data.kind === "expense" && data.reimbursement_status === "Pending",
+  );
+  const activity = records
+    .filter(({ data }) => data.kind !== "asset")
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, 5);
+  const year = now.getFullYear();
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const prefix = `${year}-${String(index + 1).padStart(2, "0")}`;
+    const entries = records.filter(
+      ({ data }) => data.kind !== "asset" && data.date.startsWith(prefix),
+    );
+    return {
+      label: new Date(year, index, 1).toLocaleDateString("en-US", {
+        month: "short",
+      }),
+      time: entries.reduce(
+        (sum, { data }) =>
+          sum + (data.kind === "time" ? Number(data.hours) : 0),
+        0,
+      ),
+      revenue: entries.reduce(
+        (sum, { data }) =>
+          sum + (data.kind === "revenue" ? Number(data.amount_received) : 0),
+        0,
+      ),
+      expense: entries.reduce(
+        (sum, { data }) =>
+          sum + (data.kind === "expense" ? Number(data.amount) : 0),
+        0,
+      ),
+    };
+  });
+  return {
+    ...workspace,
+    period,
+    setPeriod,
+    chart,
+    setChart,
+    months,
+    year,
+    pending,
+    activity,
+  };
+}
