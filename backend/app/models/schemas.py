@@ -135,7 +135,9 @@ class ExpenseEntry(Model):
     amount: Money
     payment_method_id: int | None = Field(default=None, ge=1, strict=True)
     payment_source: Literal["Business", "Personal"]
-    financial_treatment: Literal["Business Expense", "Reimbursement", "Capital Contribution"]
+    financial_treatment: Literal[
+        "Business Expense", "Reimbursement", "Capital Contribution", "Member Loan", "Pending Review"
+    ]
     reimbursement_status: Literal["Not applicable", "Pending", "Approved", "Paid", "Rejected"]
     receipt_link: str = Field(default="", max_length=2000)
     notes: Text = ""
@@ -156,8 +158,11 @@ class ExpenseEntry(Model):
                 )
         elif self.reimbursement_status != "Not applicable":
             raise ValueError("Only reimbursements can have a reimbursement status.")
-        if self.financial_treatment == "Capital Contribution" and self.payment_source != "Personal":
-            raise ValueError("Capital contributions must be personally funded.")
+        if (
+            self.financial_treatment in ("Capital Contribution", "Member Loan")
+            and self.payment_source != "Personal"
+        ):
+            raise ValueError("Capital contributions and member loans must be personally funded.")
         return self
 
 
@@ -190,7 +195,18 @@ class AssetEntry(Model):
     assigned_user: Text = ""
     original_purchase_price: Money
     current_market_value: Money
-    ownership_classification: Literal["Business-owned", "Personally-owned", "Shared", "Leased"]
+    ownership_classification: Literal[
+        "Personal - Shared Use",
+        "Personal - Leased",
+        "Capital Contribution",
+        "Company-Owned",
+        "Licensed",
+        "Pending Decision",
+        "Business-owned",
+        "Personally-owned",
+        "Shared",
+        "Leased",
+    ]
     purchase_date: date
     maintenance_responsibility: Text = ""
     insurance_responsibility: Text = ""

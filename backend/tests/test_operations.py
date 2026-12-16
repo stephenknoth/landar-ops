@@ -199,7 +199,7 @@ def test_financial_formulas_dates_and_asset_totals(admin: TestClient) -> None:
             json={
                 "kind": "revenue",
                 "date": "2026-12-14",
-                "revenue_stream": "Consulting",
+                "revenue_stream": "Creative Consulting",
                 "client": "Client",
                 "generated_by": "Annalou",
                 "delivered_by": "Nathalie",
@@ -624,7 +624,7 @@ def example_expense() -> ExpenseEntry:
             "date": "2026-12-14",
             "paid_by": "Annalou",
             "vendor": "Print shop",
-            "category": "Marketing",
+            "category": "Marketing & Advertising",
             "amount": "25.00",
             "payment_source": "Personal",
             "financial_treatment": "Reimbursement",
@@ -648,6 +648,90 @@ def dropdown_update(dropdown: DropdownList) -> DropdownListUpdate:
             for assignment in dropdown.assignments
         ],
     )
+
+
+def test_workbook_dropdown_upgrade_preserves_configuration_and_records(
+    admin: TestClient, example_expense: ExpenseEntry
+) -> None:
+    """Extend a partial pre-upgrade catalog once without overwriting labels or history."""
+    catalog = DropdownCatalog.model_validate(admin.get("/api/dropdowns").json())
+    assert {
+        assignment.kind: len(dropdown.options)
+        for dropdown in catalog.lists
+        for assignment in dropdown.assignments
+    } == {"time": 25, "expense": 20, "revenue": 14}
+    expense_categories = next(item for item in catalog.lists if item.name == "Expense categories")
+    equipment = next(option for option in expense_categories.options if option.value == "Equipment")
+    example_expense.category = "Equipment"
+    record = Record.model_validate(
+        admin.post("/api/records", json=example_expense.model_dump(mode="json")).json()
+    )
+    with connect() as db:
+        # Recreate a catalog from before the workbook option migration.
+        db.execute("DELETE FROM metadata WHERE key='workbook_dropdown_import'")
+        db.execute(
+            "DELETE FROM dropdown_options WHERE dropdown_list_id=? AND id<>?",
+            (expense_categories.id, equipment.id),
+        )
+        db.execute(
+            "UPDATE dropdown_options SET label='Tools',active=0 WHERE id=?", (equipment.id,)
+        )
+        db.execute(
+            "UPDATE dropdown_lists SET name='Custom expenses' WHERE id=?", (expense_categories.id,)
+        )
+    initialize()
+    migrated = DropdownCatalog.model_validate(admin.get("/api/dropdowns").json())
+    expense = next(item for item in migrated.lists if item.id == expense_categories.id)
+    assert expense.name == "Custom expenses" and expense.revision == expense_categories.revision + 1
+    assert len(expense.options) == 20
+    retained = next(option for option in expense.options if option.id == equipment.id)
+    assert retained.value == "Equipment" and retained.label == "Tools" and not retained.active
+    assert any(option.label == "Contractors & Event Support" for option in expense.options)
+    assert len(expense.assignments) == 1
+    initialize()
+    assert admin.get("/api/dropdowns").json() == migrated.model_dump(mode="json")
+    assert admin.post("/api/records", json=example_expense.model_dump(mode="json")).status_code == 422
+    assert admin.put(
+        f"/api/records/{record.id}",
+        json={"data": record.data.model_dump(mode="json"), "revision": record.revision},
+    ).status_code == 200
+    example_expense.category = "Food & Ingredients"
+    assert admin.post(
+        "/api/records",
+        json={"data": example_expense.model_dump(mode="json"), "dropdown_revision": catalog.revision},
+    ).status_code == 409
+
+
+def test_missing_workbook_financial_choices_round_trip_without_changing_totals(
+    admin: TestClient, example_expense: ExpenseEntry
+) -> None:
+    """Store loans, undecided expenses and workbook ownership without treating them as capital."""
+    for treatment in ("Member Loan", "Pending Review"):
+        entry = example_expense.model_copy(
+            update={"financial_treatment": treatment, "reimbursement_status": "Not applicable"}
+        )
+        response = admin.post("/api/records", json=entry.model_dump(mode="json"))
+        assert response.status_code == 201, response.text
+        assert Record.model_validate(response.json()).data == entry
+    entry.payment_source = "Business"
+    entry.financial_treatment = "Member Loan"
+    assert admin.post("/api/records", json=entry.model_dump(mode="json")).status_code == 422
+    for ownership in (
+        "Personal - Shared Use", "Personal - Leased", "Capital Contribution",
+        "Company-Owned", "Licensed", "Pending Decision",
+    ):
+        response = admin.post("/api/records", json={
+            "kind": "asset", "asset": "Equipment", "category": "Gear", "quantity": 1,
+            "legal_owner": "Lándar", "original_purchase_price": "50.00",
+            "current_market_value": "25.00", "purchase_date": "2026-12-14",
+            "ownership_classification": ownership,
+        })
+        assert response.status_code == 201, response.text
+        assert response.json()["data"]["ownership_classification"] == ownership
+    summary = Summary.model_validate(admin.get("/api/summary").json())
+    assert summary.expenses == Decimal("50.00") and summary.asset_value == Decimal("150.00")
+    assert summary.reimbursements_owed == 0 and summary.pending_reimbursements == 0
+    assert all(item.capital_contributions == 0 for item in summary.contributions)
 
 
 def test_dropdown_creation_is_audited_and_invalid_edits_roll_back(
@@ -932,16 +1016,18 @@ def test_existing_field_bindings_preserve_legacy_strings_and_immutable_values(
     record = Record.model_validate(
         admin.post("/api/records", json=example_expense.model_dump(mode="json")).json()
     )
+    seeded = next(
+        item
+        for item in DropdownCatalog.model_validate(admin.get("/api/dropdowns").json()).lists
+        if any(a.kind == "expense" and a.target_field == "category" for a in item.assignments)
+    )
+    definition = dropdown_update(seeded)
+    for option in definition.options:
+        option.active = False
+    definition.options.append(DropdownOptionInput(label="Software"))
     dropdown = DropdownList.model_validate(
-        admin.post(
-            "/api/admin/dropdowns",
-            json={
-                "name": "Expense categories",
-                "options": [{"label": "Software"}],
-                "assignments": [
-                    {"kind": "expense", "label": "Category", "target_field": "category"}
-                ],
-            },
+        admin.put(
+            f"/api/admin/dropdowns/{seeded.id}", json=definition.model_dump(mode="json")
         ).json()
     )
     example_expense.notes = "Unrelated edit"
@@ -959,7 +1045,7 @@ def test_existing_field_bindings_preserve_legacy_strings_and_immutable_values(
         admin.post("/api/records", json=example_expense.model_dump(mode="json")).status_code == 422
     )
     change = dropdown_update(dropdown)
-    change.options[0].label = "Subscriptions"
+    change.options[-1].label = "Subscriptions"
     assert (
         admin.put(
             f"/api/admin/dropdowns/{dropdown.id}", json=change.model_dump(mode="json")

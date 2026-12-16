@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.models.schemas import TimeEntry
+from app.services.dropdowns import import_workbook_dropdowns
 
 
 @contextmanager
@@ -106,6 +107,8 @@ def initialize() -> None:
             CREATE INDEX IF NOT EXISTS record_dropdown_options ON record_dropdown_values(option_id);
             INSERT OR IGNORE INTO metadata(key, value) VALUES ('dropdown_revision', '0');
         """)
+        db.execute("BEGIN IMMEDIATE")
+        import_workbook_dropdowns(db)
         if not db.execute("SELECT 1 FROM metadata WHERE key = 'workbook_import'").fetchone():
             for partner, category in [
                 ("Annalou", "Administration"),
