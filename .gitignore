@@ -14,3 +14,5 @@ frontend/test-results/
 !.env.production.example
 gha-creds-*.json
 .run/
+# Added by code-review-graph
+.code-review-graph/

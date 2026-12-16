@@ -2,8 +2,10 @@
 
 import re
 import sqlite3
+from pathlib import Path
 
 from fastapi import HTTPException
+from pydantic import TypeAdapter
 
 from app.models.schemas import (
     DropdownAssignment,
@@ -17,6 +19,82 @@ from app.models.schemas import (
     User,
 )
 from app.services.operations import audit
+
+
+def import_workbook_dropdowns(connection: sqlite3.Connection) -> None:
+    """Import workbook choices once, extending existing lists without replacing admin edits."""
+    if connection.execute(
+        "SELECT 1 FROM metadata WHERE key='workbook_dropdown_import'"
+    ).fetchone():
+        return
+    definitions = TypeAdapter(list[DropdownListInput]).validate_json(
+        (Path(__file__).parents[1] / "core" / "workbook_dropdowns.json").read_text()
+    )
+    for definition in definitions:
+        assignment = definition.assignments[0]
+        existing = connection.execute(
+            "SELECT l.id FROM dropdown_lists l JOIN dropdown_assignments a "
+            "ON a.dropdown_list_id=l.id WHERE a.kind=? AND a.target_field=? "
+            "ORDER BY l.active DESC,a.active DESC,a.id LIMIT 1",
+            (assignment.kind, assignment.target_field),
+        ).fetchone()
+        if existing:
+            dropdown_id = existing["id"]
+        else:
+            name = definition.name
+            suffix = 1
+            while connection.execute(
+                "SELECT 1 FROM dropdown_lists WHERE name=?", (name,)
+            ).fetchone():
+                name = f"{definition.name} (workbook {suffix})"
+                suffix += 1
+            dropdown_id = connection.execute(
+                "INSERT INTO dropdown_lists(name,active) VALUES (?,1)", (name,)
+            ).lastrowid
+            connection.execute(
+                "INSERT INTO dropdown_assignments("
+                "dropdown_list_id,kind,field_key,target_field,label,required,sort_order,active) "
+                "VALUES (?,?,?,?,?,1,0,1)",
+                (
+                    dropdown_id,
+                    assignment.kind,
+                    f"workbook_{assignment.target_field}_{dropdown_id}",
+                    assignment.target_field,
+                    assignment.label,
+                ),
+            )
+        options = connection.execute(
+            "SELECT value,label,sort_order FROM dropdown_options WHERE dropdown_list_id=?",
+            (dropdown_id,),
+        ).fetchall()
+        values = {row["value"].casefold() for row in options}
+        labels = {row["label"].casefold() for row in options}
+        sort_order = max((row["sort_order"] for row in options), default=-1) + 1
+        additions = [
+            option.label
+            for option in definition.options
+            if option.label.casefold() not in values and option.label.casefold() not in labels
+        ]
+        connection.executemany(
+            "INSERT INTO dropdown_options(dropdown_list_id,value,label,sort_order,active) "
+            "VALUES (?,?,?,?,1)",
+            [
+                (dropdown_id, label, label, sort_order + index)
+                for index, label in enumerate(additions)
+            ],
+        )
+        if existing and additions:
+            connection.execute(
+                "UPDATE dropdown_lists SET revision=revision+1,"
+                "updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?",
+                (dropdown_id,),
+            )
+    connection.execute(
+        "UPDATE metadata SET value=CAST(value AS INTEGER)+1 WHERE key='dropdown_revision'"
+    )
+    connection.execute(
+        "INSERT INTO metadata(key,value) VALUES ('workbook_dropdown_import','2026-12-15')"
+    )
 
 
 def load_dropdowns(connection: sqlite3.Connection) -> DropdownCatalog:

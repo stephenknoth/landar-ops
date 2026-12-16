@@ -1,0 +1,280 @@
+[
+  {
+    "name": "Time categories",
+    "options": [
+      {
+        "label": "Business Strategy & Planning",
+        "sort_order": 0
+      },
+      {
+        "label": "Business Development & Sales",
+        "sort_order": 1
+      },
+      {
+        "label": "Partnerships & Sponsorships",
+        "sort_order": 2
+      },
+      {
+        "label": "Financial Management",
+        "sort_order": 3
+      },
+      {
+        "label": "Administration",
+        "sort_order": 4
+      },
+      {
+        "label": "Permitting & Licensing",
+        "sort_order": 5
+      },
+      {
+        "label": "Brand & Creative Development",
+        "sort_order": 6
+      },
+      {
+        "label": "Website & Digital",
+        "sort_order": 7
+      },
+      {
+        "label": "Marketing & Communications",
+        "sort_order": 8
+      },
+      {
+        "label": "Social Media",
+        "sort_order": 9
+      },
+      {
+        "label": "Content Creation",
+        "sort_order": 10
+      },
+      {
+        "label": "Community Engagement",
+        "sort_order": 11
+      },
+      {
+        "label": "Event Planning",
+        "sort_order": 12
+      },
+      {
+        "label": "Event Preparation",
+        "sort_order": 13
+      },
+      {
+        "label": "Event Execution",
+        "sort_order": 14
+      },
+      {
+        "label": "Event Breakdown & Cleanup",
+        "sort_order": 15
+      },
+      {
+        "label": "Culinary Development",
+        "sort_order": 16
+      },
+      {
+        "label": "Food Sourcing & Preparation",
+        "sort_order": 17
+      },
+      {
+        "label": "Coffee Operations",
+        "sort_order": 18
+      },
+      {
+        "label": "Equipment & Maintenance",
+        "sort_order": 19
+      },
+      {
+        "label": "Retail & Inventory",
+        "sort_order": 20
+      },
+      {
+        "label": "Consulting & Freelance",
+        "sort_order": 21
+      },
+      {
+        "label": "Travel & Transportation",
+        "sort_order": 22
+      },
+      {
+        "label": "Research & Development",
+        "sort_order": 23
+      },
+      {
+        "label": "Other",
+        "sort_order": 24
+      }
+    ],
+    "assignments": [
+      {
+        "kind": "time",
+        "label": "Category",
+        "target_field": "category",
+        "field_key": "workbook_category",
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "Expense categories",
+    "options": [
+      {
+        "label": "Food & Ingredients",
+        "sort_order": 0
+      },
+      {
+        "label": "Coffee & Beverages",
+        "sort_order": 1
+      },
+      {
+        "label": "Event Supplies",
+        "sort_order": 2
+      },
+      {
+        "label": "Equipment",
+        "sort_order": 3
+      },
+      {
+        "label": "Gear & Rental Inventory",
+        "sort_order": 4
+      },
+      {
+        "label": "Vehicle & Transportation",
+        "sort_order": 5
+      },
+      {
+        "label": "Fuel",
+        "sort_order": 6
+      },
+      {
+        "label": "Travel",
+        "sort_order": 7
+      },
+      {
+        "label": "Marketing & Advertising",
+        "sort_order": 8
+      },
+      {
+        "label": "Website & Software",
+        "sort_order": 9
+      },
+      {
+        "label": "Branding & Design",
+        "sort_order": 10
+      },
+      {
+        "label": "Permits & Licensing",
+        "sort_order": 11
+      },
+      {
+        "label": "Insurance",
+        "sort_order": 12
+      },
+      {
+        "label": "Professional Services",
+        "sort_order": 13
+      },
+      {
+        "label": "Contractors & Event Support",
+        "sort_order": 14
+      },
+      {
+        "label": "Retail Inventory",
+        "sort_order": 15
+      },
+      {
+        "label": "Venue & Property Rental",
+        "sort_order": 16
+      },
+      {
+        "label": "Repairs & Maintenance",
+        "sort_order": 17
+      },
+      {
+        "label": "Office Supplies",
+        "sort_order": 18
+      },
+      {
+        "label": "Other",
+        "sort_order": 19
+      }
+    ],
+    "assignments": [
+      {
+        "kind": "expense",
+        "label": "Category",
+        "target_field": "category",
+        "field_key": "workbook_category",
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "Revenue streams",
+    "options": [
+      {
+        "label": "Corporate Events",
+        "sort_order": 0
+      },
+      {
+        "label": "Private Events",
+        "sort_order": 1
+      },
+      {
+        "label": "Single-Day Basecamps",
+        "sort_order": 2
+      },
+      {
+        "label": "Multi-Day Basecamps",
+        "sort_order": 3
+      },
+      {
+        "label": "Mobile Coffee Pop-Ups",
+        "sort_order": 4
+      },
+      {
+        "label": "Mobile Food Pop-Ups",
+        "sort_order": 5
+      },
+      {
+        "label": "Gear Rentals",
+        "sort_order": 6
+      },
+      {
+        "label": "Retail & Merchandise",
+        "sort_order": 7
+      },
+      {
+        "label": "Brand Partnerships",
+        "sort_order": 8
+      },
+      {
+        "label": "Sponsorships",
+        "sort_order": 9
+      },
+      {
+        "label": "Creative Consulting",
+        "sort_order": 10
+      },
+      {
+        "label": "Culinary Consulting",
+        "sort_order": 11
+      },
+      {
+        "label": "Content Production",
+        "sort_order": 12
+      },
+      {
+        "label": "Other",
+        "sort_order": 13
+      }
+    ],
+    "assignments": [
+      {
+        "kind": "revenue",
+        "label": "Revenue stream",
+        "target_field": "revenue_stream",
+        "field_key": "workbook_revenue_stream",
+        "required": true
+      }
+    ]
+  }
+]

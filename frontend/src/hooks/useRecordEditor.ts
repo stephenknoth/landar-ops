@@ -10,7 +10,8 @@ export interface FieldDefinition {
   label: string;
   type?: "date" | "money" | "number" | "url" | "textarea" | "payment-method";
   required?: boolean;
-  options?: string[];
+  options?: (string | { value: string; label: string })[];
+  dropdown?: boolean;
   people?: boolean;
   hint?: string;
 }
@@ -19,7 +20,7 @@ export const fields: Record<Kind, FieldDefinition[]> = {
   time: [
     { key: "date", label: "Date", type: "date", required: true },
     { key: "partner", label: "Partner", required: true, people: true },
-    { key: "category", label: "Category", required: true },
+    { key: "category", label: "Category", required: true, dropdown: true },
     { key: "project", label: "Project / event" },
     { key: "description", label: "Description" },
     { key: "hours", label: "Hours", type: "number", required: true },
@@ -47,26 +48,38 @@ export const fields: Record<Kind, FieldDefinition[]> = {
     },
     { key: "paid_by", label: "Paid by", people: true, required: true },
     { key: "vendor", label: "Vendor", required: true },
-    { key: "category", label: "Category", required: true },
+    { key: "category", label: "Category", required: true, dropdown: true },
     { key: "project", label: "Project / event" },
     { key: "description", label: "Description" },
     { key: "amount", label: "Amount", type: "money", required: true },
     {
       key: "payment_source",
       label: "Payment source",
-      options: ["Business", "Personal"],
+      options: [{ value: "Business", label: "Company" }, "Personal"],
       required: true,
     },
     {
       key: "financial_treatment",
       label: "Financial treatment",
-      options: ["Business Expense", "Reimbursement", "Capital Contribution"],
+      options: [
+        { value: "Business Expense", label: "Company Expense" },
+        "Reimbursement",
+        "Capital Contribution",
+        "Member Loan",
+        "Pending Review",
+      ],
       required: true,
     },
     {
       key: "reimbursement_status",
       label: "Reimbursement status",
-      options: ["Not applicable", "Pending", "Approved", "Paid", "Rejected"],
+      options: [
+        { value: "Not applicable", label: "Not Applicable" },
+        { value: "Pending", label: "Pending Approval" },
+        "Approved",
+        { value: "Paid", label: "Reimbursed" },
+        "Rejected",
+      ],
       required: true,
     },
     { key: "receipt_link", label: "Receipt link", type: "url" },
@@ -74,7 +87,10 @@ export const fields: Record<Kind, FieldDefinition[]> = {
   ],
   revenue: [
     { key: "date", label: "Date", type: "date", required: true },
-    { key: "revenue_stream", label: "Revenue stream", required: true },
+    {
+      key: "revenue_stream", label: "Revenue stream",
+      required: true, dropdown: true,
+    },
     { key: "project", label: "Project / event" },
     { key: "client", label: "Client", required: true },
     {
@@ -150,7 +166,14 @@ export const fields: Record<Kind, FieldDefinition[]> = {
     {
       key: "ownership_classification",
       label: "Ownership",
-      options: ["Business-owned", "Personally-owned", "Shared", "Leased"],
+      options: [
+        "Personal - Shared Use",
+        "Personal - Leased",
+        "Capital Contribution",
+        "Company-Owned",
+        "Licensed",
+        "Pending Decision",
+      ],
       required: true,
     },
     { key: "maintenance_responsibility", label: "Maintenance responsibility" },
@@ -218,7 +241,7 @@ function initialEntry(kind: Kind, user: User): Entry {
         assigned_user: "",
         original_purchase_price: "",
         current_market_value: "",
-        ownership_classification: "Business-owned",
+        ownership_classification: "Company-Owned",
         purchase_date: date,
         maintenance_responsibility: "",
         insurance_responsibility: "",
@@ -335,6 +358,12 @@ export function useRecordEditor(
         user.name,
         "Annalou",
         "Nathalie",
+        ...(paymentMethods.data ?? []).map((method) => method.default_paid_by),
+        ...Object.entries(draft)
+          .filter(([key]) => fields[state.kind].some(
+            (field) => field.key === key && field.people,
+          ))
+          .map(([, value]) => String(value)),
         ...(records.data ?? []).flatMap(({ data }) => {
           switch (data.kind) {
             case "time":
@@ -377,7 +406,7 @@ export function useRecordEditor(
           ...previous,
           financial_treatment: value as typeof previous.financial_treatment,
           payment_source:
-            value === "Reimbursement" || value === "Capital Contribution"
+            ["Reimbursement", "Capital Contribution", "Member Loan"].includes(value)
               ? "Personal"
               : previous.payment_source,
           reimbursement_status:

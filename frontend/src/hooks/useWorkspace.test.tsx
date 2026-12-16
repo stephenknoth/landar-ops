@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkspace } from "./useWorkspace";
 import { useRecordEditor } from "./useRecordEditor";
 import { useDashboard } from "./useDashboard";
 import { useRecordList } from "./useRecordList";
+import { RecordEditor } from "../components/RecordEditor";
 import { exportCsv } from "./format";
 import type {
   BusinessRecord,
@@ -155,6 +157,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
 
 describe("shared record flows", () => {
@@ -462,6 +465,13 @@ describe("payment methods on expenses", () => {
       paid_by: "Nathalie",
       payment_source: "Personal",
     });
+    act(() => result.current.setField("payment_source", "Business"));
+    act(() => result.current.setField("financial_treatment", "Member Loan"));
+    expect(result.current.draft).toMatchObject({
+      financial_treatment: "Member Loan",
+      payment_source: "Personal",
+      reimbursement_status: "Not applicable",
+    });
     client.clear();
   });
 
@@ -540,6 +550,47 @@ describe("payment methods on expenses", () => {
 });
 
 describe("administrator-defined dropdowns", () => {
+  it("keeps add-form categories as selects while loading and accepts choices rather than search text", async () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({
+      matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(),
+    })));
+    vi.stubGlobal("ResizeObserver", class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    });
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true, value: vi.fn(),
+    });
+    let resolveCatalog: (response: Response) => void = () => undefined;
+    const pendingCatalog = new Promise<Response>((resolve) => { resolveCatalog = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/dropdowns") return pendingCatalog;
+      return Response.json(url.startsWith("/api/summary") ? emptySummary : []);
+    }));
+    const { wrapper, client } = testProvider();
+    render(
+      <MantineProvider env="test">
+        <RecordEditor state={{ kind: "expense" }} user={user} onClose={vi.fn()} />
+      </MantineProvider>,
+      { wrapper },
+    );
+    const category = screen.getByLabelText(/Category/, { selector: "input" }) as HTMLInputElement;
+    expect(category.disabled).toBe(true);
+    await act(async () => { resolveCatalog(Response.json(dropdownCatalog)); });
+    await waitFor(() => expect(category.disabled).toBe(false));
+    fireEvent.click(category);
+    fireEvent.click(await screen.findByRole("option", { name: "Supplies" }));
+    expect(category.value).toBe("Supplies");
+    fireEvent.change(category, { target: { value: "Unlisted category" } });
+    fireEvent.blur(category);
+    await waitFor(() => expect(category.value).toBe("Supplies"));
+    fireEvent.click(screen.getByLabelText(/Paid by/, { selector: "input" }));
+    expect(await screen.findByRole("option", { name: "Annalou" })).toBeDefined();
+    client.clear();
+  });
+
   it("renders area-specific choices and saves permanent option identifiers with configuration revision", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/dropdowns") return Response.json(dropdownCatalog);

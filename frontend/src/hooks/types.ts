@@ -44,7 +44,11 @@ export interface ExpenseEntry extends DatedEntry {
   payment_method_id: number | null;
   payment_source: "Business" | "Personal";
   financial_treatment:
-    "Business Expense" | "Reimbursement" | "Capital Contribution";
+    | "Business Expense"
+    | "Reimbursement"
+    | "Capital Contribution"
+    | "Member Loan"
+    | "Pending Review";
   reimbursement_status:
     "Not applicable" | "Pending" | "Approved" | "Paid" | "Rejected";
   receipt_link: string;
@@ -72,7 +76,16 @@ export interface AssetEntry {
   original_purchase_price: Money;
   current_market_value: Money;
   ownership_classification:
-    "Business-owned" | "Personally-owned" | "Shared" | "Leased";
+    | "Personal - Shared Use"
+    | "Personal - Leased"
+    | "Capital Contribution"
+    | "Company-Owned"
+    | "Licensed"
+    | "Pending Decision"
+    | "Business-owned"
+    | "Personally-owned"
+    | "Shared"
+    | "Leased";
   purchase_date: string;
   maintenance_responsibility: string;
   insurance_responsibility: string;

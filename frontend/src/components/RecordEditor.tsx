@@ -1,7 +1,6 @@
 import {
   Alert,
   Anchor,
-  Autocomplete,
   Badge,
   Button,
   Divider,
@@ -112,18 +111,51 @@ export function RecordEditor({
                   value,
                   onChange: (next: string) => editor.setField(field.key, next),
                 };
+                let options = field.options?.map((option) =>
+                  typeof option === "string"
+                    ? { value: option, label: option }
+                    : option,
+                );
+                if (
+                  options && value &&
+                  !options.some((option) => option.value === value)
+                )
+                  options = [
+                    ...options,
+                    { value, label: `${value} (previous value)` },
+                  ];
+                if (field.key === "reimbursement_status" && user.role !== "admin")
+                  options = options?.filter((option) =>
+                    [
+                      "Not applicable", "Pending",
+                      ...(protectedExpense ? [value] : []),
+                    ].includes(option.value),
+                  );
                 return (
                   <Grid.Col
                     span={{ base: 12, sm: field.type === "textarea" ? 12 : 6 }}
                     key={field.key}
                   >
-                    {configured ? (
+                    {configured || field.dropdown ? (
                       <Select
                         {...shared}
                         value={value || null}
-                        data={configured.options}
+                        data={configured?.options ?? (
+                          state.record && value
+                            ? [{ value, label: `${value} (previous value)` }]
+                            : []
+                        )}
                         searchable
                         allowDeselect={false}
+                        disabled={
+                          shared.disabled || editor.dropdowns.isPending ||
+                          !!editor.dropdowns.error
+                        }
+                        placeholder={
+                          editor.dropdowns.isPending
+                            ? "Loading choices…"
+                            : "Choose an option"
+                        }
                         nothingFoundMessage="No active choices"
                         onChange={(next) => shared.onChange(next ?? "")}
                       />
@@ -143,29 +175,23 @@ export function RecordEditor({
                         onChange={(next) => shared.onChange(next ?? "")}
                         nothingFoundMessage="No active payment methods"
                       />
-                    ) : field.options ? (
+                    ) : options ? (
                       <Select
                         {...shared}
                         onChange={(next) => shared.onChange(next ?? "")}
-                        data={
-                          field.key === "reimbursement_status" &&
-                          user.role !== "admin"
-                            ? [
-                                ...new Set([
-                                  "Not applicable",
-                                  "Pending",
-                                  ...(protectedExpense ? [value] : []),
-                                ]),
-                              ]
-                            : field.options
-                        }
+                        data={options}
                         allowDeselect={false}
                       />
                     ) : field.people ? (
-                      <Autocomplete
+                      <Select
                         {...shared}
+                        value={value || null}
                         data={editor.people}
-                        maxLength={120}
+                        searchable
+                        clearable={!field.required}
+                        allowDeselect={!field.required}
+                        onChange={(next) => shared.onChange(next ?? "")}
+                        nothingFoundMessage="No matching contributors"
                       />
                     ) : field.type === "textarea" ? (
                       <Textarea
