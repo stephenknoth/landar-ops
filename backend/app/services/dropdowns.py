@@ -23,9 +23,7 @@ from app.services.operations import audit
 
 def import_workbook_dropdowns(connection: sqlite3.Connection) -> None:
     """Import workbook choices once, extending existing lists without replacing admin edits."""
-    if connection.execute(
-        "SELECT 1 FROM metadata WHERE key='workbook_dropdown_import'"
-    ).fetchone():
+    if connection.execute("SELECT 1 FROM metadata WHERE key='workbook_dropdown_import'").fetchone():
         return
     definitions = TypeAdapter(list[DropdownListInput]).validate_json(
         (Path(__file__).parents[1] / "core" / "workbook_dropdowns.json").read_text()

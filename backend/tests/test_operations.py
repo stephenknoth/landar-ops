@@ -673,9 +673,7 @@ def test_workbook_dropdown_upgrade_preserves_configuration_and_records(
             "DELETE FROM dropdown_options WHERE dropdown_list_id=? AND id<>?",
             (expense_categories.id, equipment.id),
         )
-        db.execute(
-            "UPDATE dropdown_options SET label='Tools',active=0 WHERE id=?", (equipment.id,)
-        )
+        db.execute("UPDATE dropdown_options SET label='Tools',active=0 WHERE id=?", (equipment.id,))
         db.execute(
             "UPDATE dropdown_lists SET name='Custom expenses' WHERE id=?", (expense_categories.id,)
         )
@@ -690,16 +688,27 @@ def test_workbook_dropdown_upgrade_preserves_configuration_and_records(
     assert len(expense.assignments) == 1
     initialize()
     assert admin.get("/api/dropdowns").json() == migrated.model_dump(mode="json")
-    assert admin.post("/api/records", json=example_expense.model_dump(mode="json")).status_code == 422
-    assert admin.put(
-        f"/api/records/{record.id}",
-        json={"data": record.data.model_dump(mode="json"), "revision": record.revision},
-    ).status_code == 200
+    assert (
+        admin.post("/api/records", json=example_expense.model_dump(mode="json")).status_code == 422
+    )
+    assert (
+        admin.put(
+            f"/api/records/{record.id}",
+            json={"data": record.data.model_dump(mode="json"), "revision": record.revision},
+        ).status_code
+        == 200
+    )
     example_expense.category = "Food & Ingredients"
-    assert admin.post(
-        "/api/records",
-        json={"data": example_expense.model_dump(mode="json"), "dropdown_revision": catalog.revision},
-    ).status_code == 409
+    assert (
+        admin.post(
+            "/api/records",
+            json={
+                "data": example_expense.model_dump(mode="json"),
+                "dropdown_revision": catalog.revision,
+            },
+        ).status_code
+        == 409
+    )
 
 
 def test_missing_workbook_financial_choices_round_trip_without_changing_totals(
@@ -717,15 +726,27 @@ def test_missing_workbook_financial_choices_round_trip_without_changing_totals(
     entry.financial_treatment = "Member Loan"
     assert admin.post("/api/records", json=entry.model_dump(mode="json")).status_code == 422
     for ownership in (
-        "Personal - Shared Use", "Personal - Leased", "Capital Contribution",
-        "Company-Owned", "Licensed", "Pending Decision",
+        "Personal - Shared Use",
+        "Personal - Leased",
+        "Capital Contribution",
+        "Company-Owned",
+        "Licensed",
+        "Pending Decision",
     ):
-        response = admin.post("/api/records", json={
-            "kind": "asset", "asset": "Equipment", "category": "Gear", "quantity": 1,
-            "legal_owner": "Lándar", "original_purchase_price": "50.00",
-            "current_market_value": "25.00", "purchase_date": "2026-12-14",
-            "ownership_classification": ownership,
-        })
+        response = admin.post(
+            "/api/records",
+            json={
+                "kind": "asset",
+                "asset": "Equipment",
+                "category": "Gear",
+                "quantity": 1,
+                "legal_owner": "Lándar",
+                "original_purchase_price": "50.00",
+                "current_market_value": "25.00",
+                "purchase_date": "2026-12-14",
+                "ownership_classification": ownership,
+            },
+        )
         assert response.status_code == 201, response.text
         assert response.json()["data"]["ownership_classification"] == ownership
     summary = Summary.model_validate(admin.get("/api/summary").json())
