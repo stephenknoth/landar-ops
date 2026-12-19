@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@t
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useDeviceDrafts } from "./useDeviceDrafts";
 import { useWorkspace } from "./useWorkspace";
 import { useRecordEditor } from "./useRecordEditor";
 import { useDashboard } from "./useDashboard";
@@ -161,6 +162,36 @@ afterEach(() => {
 });
 
 describe("shared record flows", () => {
+  it("keeps a draft on the device for its owner until submission succeeds", async () => {
+    const { wrapper, client } = testProvider();
+    let available = false;
+    const request = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/dropdowns") return Response.json(emptyDropdowns);
+      if (init?.method === "POST" && !available)
+        return Response.json({ detail: "Unavailable" }, { status: 503 });
+      return Response.json(url.includes("/summary") ? emptySummary : []);
+    });
+    vi.stubGlobal("fetch", request);
+    const owner = renderHook(() => useDeviceDrafts(user.id), { wrapper });
+    const editor = renderHook(() => useRecordEditor({ kind: "time" }, user, vi.fn()), { wrapper });
+    act(() => editor.result.current.setField("hours", "2.25"));
+    act(() => editor.result.current.saveDraft());
+    await waitFor(() => expect(owner.result.current.drafts).toHaveLength(1));
+    const [local] = owner.result.current.drafts;
+    expect(request.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    const other = renderHook(() => useDeviceDrafts(user.id + 1), { wrapper });
+    expect(other.result.current.drafts).toHaveLength(0);
+    const review = renderHook(() => useRecordEditor({ kind: "time", local }, user, vi.fn()), { wrapper });
+    await waitFor(() => expect(review.result.current.dropdowns.isSuccess).toBe(true));
+    expect(review.result.current.draft).toMatchObject({ hours: "2.25" });
+    await act(async () => { await expect(review.result.current.submit()).rejects.toThrow("Unavailable"); });
+    expect(owner.result.current.drafts).toHaveLength(1);
+    available = true;
+    await act(async () => { await review.result.current.submit(); });
+    await waitFor(() => expect(owner.result.current.drafts).toHaveLength(0));
+    client.clear();
+  });
+
   it("filters outstanding revenue by period without offsetting other debts with overpayments", async () => {
     const year = new Date().getFullYear();
     const records: BusinessRecord[] = [

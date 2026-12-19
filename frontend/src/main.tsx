@@ -10,6 +10,12 @@ import { App } from "./App";
 import { theme } from "./theme";
 import "./theme/fonts";
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
+    console.warn("Offline startup unavailable", error);
+  });
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 20_000, retry: 1, refetchOnWindowFocus: true },
@@ -21,7 +27,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <MantineProvider theme={theme}>
-        <Notifications position="top-right" />
+        <Notifications position="top-right" limit={1} autoClose={2600} />
         <BrowserRouter>
           <App />
         </BrowserRouter>

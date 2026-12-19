@@ -26,34 +26,35 @@ export function useWorkspace(start = "", end = "") {
       record,
       dropdownValues,
       dropdownRevision,
+      receipt,
     }: {
       data: Entry;
       record?: BusinessRecord;
       dropdownValues?: Record<string, number | null>;
       dropdownRevision?: number;
-    }) =>
-      record
+      receipt?: string;
+    }) => {
+      const payload = {
+        data,
+        dropdown_values: dropdownValues,
+        dropdown_revision: dropdownRevision,
+        receipt_jpeg: receipt,
+      };
+      return record
         ? api<BusinessRecord>(`/records/${record.id}`, "PUT", {
-            data,
+            ...payload,
             revision: record.revision,
-            ...(dropdownValues !== undefined
-              ? { dropdown_values: dropdownValues }
-              : {}),
-            ...(dropdownRevision !== undefined
-              ? { dropdown_revision: dropdownRevision }
-              : {}),
           })
         : api<BusinessRecord>(
             "/records",
             "POST",
-            dropdownValues !== undefined || dropdownRevision !== undefined
-              ? {
-                  data,
-                  dropdown_values: dropdownValues,
-                  dropdown_revision: dropdownRevision,
-                }
+            dropdownValues !== undefined ||
+              dropdownRevision !== undefined ||
+              receipt !== undefined
+              ? payload
               : data,
-          ),
+          );
+    },
     onSuccess: async () => {
       await refreshWorkspace(client);
       notifications.show({ message: "Record saved.", color: "forest" });

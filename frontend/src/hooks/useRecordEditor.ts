@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useDeviceDrafts } from "./useDeviceDrafts";
+import { useReceipt } from "./useReceipt";
 import { localDate } from "./format";
 import { useWorkspace } from "./useWorkspace";
 import { assignedDropdowns } from "./dropdowns";
@@ -88,8 +90,10 @@ export const fields: Record<Kind, FieldDefinition[]> = {
   revenue: [
     { key: "date", label: "Date", type: "date", required: true },
     {
-      key: "revenue_stream", label: "Revenue stream",
-      required: true, dropdown: true,
+      key: "revenue_stream",
+      label: "Revenue stream",
+      required: true,
+      dropdown: true,
     },
     { key: "project", label: "Project / event" },
     { key: "client", label: "Client", required: true },
@@ -182,7 +186,7 @@ export const fields: Record<Kind, FieldDefinition[]> = {
   ],
 };
 
-function initialEntry(kind: Kind, user: User): Entry {
+export function initialEntry(kind: Kind, user: Pick<User, "name">): Entry {
   const date = localDate();
   switch (kind) {
     case "time":
@@ -256,16 +260,28 @@ export function useRecordEditor(
   onClose: () => void,
 ) {
   const { save, remove, records, paymentMethods, dropdowns } = useWorkspace();
-  const [draft, setDraft] = useState<Entry>(
-    () => state.record?.data ?? initialEntry(state.kind, user),
-  );
+  const receipt = useReceipt(state.local?.receipt);
+  const device = useDeviceDrafts(user.id, false);
+  const [draft, setDraft] = useState<Entry>(() => {
+    const local = state.local?.data;
+    if (local)
+      return local.kind === "time"
+        ? { ...local, partner: local.partner || user.name }
+        : { ...local, paid_by: local.paid_by || user.name };
+    return state.record?.data ?? initialEntry(state.kind, user);
+  });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [dropdownValues, setDropdownValues] = useState<
     Record<string, number | null>
-  >(() => ({ ...state.record?.dropdown_values }));
+  >(() => ({
+    ...state.record?.dropdown_values,
+    ...state.local?.dropdownValues,
+  }));
   const [initial] = useState(() => JSON.stringify({ draft, dropdownValues }));
-  const dirty = JSON.stringify({ draft, dropdownValues }) !== initial;
+  const dirty =
+    receipt.image !== state.local?.receipt ||
+    JSON.stringify({ draft, dropdownValues }) !== initial;
   const assignments = assignedDropdowns(dropdowns.data, state.kind);
   const boundFields = assignments
     .filter(
@@ -360,9 +376,11 @@ export function useRecordEditor(
         "Nathalie",
         ...(paymentMethods.data ?? []).map((method) => method.default_paid_by),
         ...Object.entries(draft)
-          .filter(([key]) => fields[state.kind].some(
-            (field) => field.key === key && field.people,
-          ))
+          .filter(([key]) =>
+            fields[state.kind].some(
+              (field) => field.key === key && field.people,
+            ),
+          )
           .map(([, value]) => String(value)),
         ...(records.data ?? []).flatMap(({ data }) => {
           switch (data.kind) {
@@ -405,10 +423,13 @@ export function useRecordEditor(
         return {
           ...previous,
           financial_treatment: value as typeof previous.financial_treatment,
-          payment_source:
-            ["Reimbursement", "Capital Contribution", "Member Loan"].includes(value)
-              ? "Personal"
-              : previous.payment_source,
+          payment_source: [
+            "Reimbursement",
+            "Capital Contribution",
+            "Member Loan",
+          ].includes(value)
+            ? "Personal"
+            : previous.payment_source,
           reimbursement_status:
             value === "Reimbursement" ? "Pending" : "Not applicable",
         };
@@ -429,15 +450,33 @@ export function useRecordEditor(
     });
     save.reset();
   };
-  const submit = async () => {
+  const saveDraft = () => {
+    if (
+      !state.record &&
+      (draft.kind === "time" || draft.kind === "expense") &&
+      device.store({
+        id: state.local?.id,
+        data: draft,
+        dropdownValues,
+        receipt: receipt.image,
+      })
+    )
+      onClose();
+  };
+  const submit = async (decision?: "Approved" | "Rejected") => {
     if (dropdowns.isPending || dropdowns.error)
       throw new Error("Load dropdown settings before saving.");
     await save.mutateAsync({
-      data: draft,
+      data:
+        decision && draft.kind === "expense"
+          ? { ...draft, reimbursement_status: decision }
+          : draft,
+      receipt: receipt.image,
       record: state.record,
       dropdownValues,
       dropdownRevision: dropdowns.data.revision,
     });
+    if (state.local) device.discard(state.local.id);
     onClose();
   };
   const deleteRecord = async () => {
@@ -447,11 +486,15 @@ export function useRecordEditor(
     }
   };
   const close = () => {
+    if (save.isPending || receipt.processing) return;
     if (dirty) setConfirmDiscard(true);
     else onClose();
   };
   return {
     draft,
+    receipt,
+    saveDraft,
+    dirty,
     dropdowns,
     dropdownValues,
     boundFields,

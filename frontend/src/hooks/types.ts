@@ -100,6 +100,7 @@ export interface BusinessRecord {
   updated_at: string;
   revision: number;
   source: string;
+  has_receipt?: boolean;
   dropdown_values: Record<string, number>;
 }
 
@@ -186,7 +187,14 @@ export interface UserUpdate {
   active: boolean;
   password?: string;
 }
+export interface DeviceDraft {
+  id: string;
+  data: TimeEntry | ExpenseEntry;
+  dropdownValues: Record<string, number | null>;
+  receipt?: string;
+}
 export interface EditorState {
+  local?: DeviceDraft;
   kind: Kind;
   record?: BusinessRecord;
 }

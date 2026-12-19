@@ -1,5 +1,6 @@
 """Regression coverage for shared records, account access and workbook arithmetic."""
 
+import base64
 import json
 from collections.abc import Iterator
 from decimal import Decimal
@@ -52,6 +53,7 @@ def admin(client: TestClient) -> TestClient:
 def test_setup_and_workbook_import(client: TestClient) -> None:
     """Close first-run setup and preserve the workbook's exact contributions."""
     assert client.get("/api/records").status_code == 401
+    assert client.get("/api/records/1/receipt").status_code == 401
     assert client.get("/api/payment-methods").status_code == 401
     response = client.post(
         "/api/auth/setup",
@@ -152,7 +154,21 @@ def test_reimbursement_authority_and_locked_amounts(admin: TestClient) -> None:
         "financial_treatment": "Reimbursement",
         "reimbursement_status": "Approved",
     }
-    record = Record.model_validate(admin.post("/api/records", json=payload).json())
+    photo = b"\xff\xd8\xff\xe0\x00\x02\xff\xd9"
+    assert (
+        admin.post("/api/records", json={"data": payload, "receipt_jpeg": "YmFk"}).status_code
+        == 422
+    )
+    record = Record.model_validate(
+        admin.post(
+            "/api/records", json={"data": payload, "receipt_jpeg": base64.b64encode(photo).decode()}
+        ).json()
+    )
+    assert record.has_receipt
+    path = f"/api/records/{record.id}/receipt"
+    assert admin.get(path).content == photo
+    listed = admin.get("/api/records").json()[0]
+    assert listed["has_receipt"] and "receipt_jpeg" not in listed
     summary = Summary.model_validate(admin.get("/api/summary").json())
     assert summary.reimbursements_owed == Decimal("20.10")
     admin.post("/api/auth/logout")
@@ -160,6 +176,14 @@ def test_reimbursement_authority_and_locked_amounts(admin: TestClient) -> None:
         "/api/auth/login", json={"email": "member@example.com", "password": "test-member-password"}
     )
     assert admin.post("/api/records", json=payload).status_code == 403
+    assert (
+        admin.put(
+            f"/api/records/{record.id}",
+            json={"data": payload, "receipt_jpeg": "", "revision": record.revision},
+        ).status_code
+        == 403
+    )
+    assert admin.get(path).content == photo
     payload["amount"] = "900.00"
     assert (
         admin.put(f"/api/records/{record.id}", json={"data": payload, "revision": 1}).status_code

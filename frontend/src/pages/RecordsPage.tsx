@@ -1,5 +1,8 @@
 import {
   Alert,
+  ActionIcon,
+  Collapse,
+  UnstyledButton,
   Box,
   Button,
   Center,
@@ -15,6 +18,7 @@ import {
   Title,
 } from "@mantine/core";
 import {
+  IconAdjustmentsHorizontal,
   IconClock,
   IconCube,
   IconDownload,
@@ -23,6 +27,13 @@ import {
   IconSearch,
   IconTrendingUp,
 } from "@tabler/icons-react";
+import { useMobile } from "../hooks/useMobile";
+import { useDisclosure } from "@mantine/hooks";
+import { useSearchParams } from "react-router-dom";
+import { MobileHeader } from "../components/MobileHeader";
+import { MobileRecords } from "../components/MobileRecords";
+import { PendingReviews } from "../components/MobileOverview";
+import { mobile, brand } from "../theme";
 import { useRecordList } from "../hooks/useRecordList";
 import { exportCsv, money } from "../hooks/format";
 import { StatCard } from "../components/StatCard";
@@ -61,7 +72,22 @@ export function RecordsPage({
   onAdd: (kind: Kind) => void;
   onSelect: (record: BusinessRecord) => void;
 }) {
-  const state = useRecordList(kind);
+  const phone = useMobile();
+  const [params] = useSearchParams();
+  const selected = params.get("period");
+  const state = useRecordList(
+    kind,
+    selected === "month" || selected === "year" || selected === "all"
+      ? selected
+      : phone && kind !== "asset"
+        ? "month"
+        : "all",
+  );
+  const [filters, { toggle }] = useDisclosure();
+  const pending = state.filtered.filter(
+    ({ data }) =>
+      data.kind === "expense" && data.reimbursement_status === "Pending",
+  );
   const meta = content[kind];
   const entries = state.filtered.map((record) => record.data);
   const cards =
@@ -232,160 +258,272 @@ export function RecordsPage({
             ];
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-end">
+      {phone ? (
         <Box>
-          <Title order={1} size={24}>
-            {meta.title}
-          </Title>
-        </Box>
-        <Button
-          leftSection={<IconPlus size={16} />}
-          onClick={() => onAdd(kind)}
-        >
-          Add {meta.singular}
-        </Button>
-      </Group>
-      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-        {cards.map((card) => (
-          <StatCard key={card.label} {...card} icon={meta.icon} />
-        ))}
-      </SimpleGrid>
-      <Paper p={0}>
-        <Group p="md" justify="space-between">
-          <Group gap={10}>
-            <Text fw={600}>
-              All{" "}
-              {kind === "time"
-                ? "time entries"
-                : kind === "asset"
-                  ? "assets"
-                  : kind === "expense"
-                    ? "expenses"
-                    : "revenue"}
-            </Text>
-            <Text c="dimmed" size="xs">
-              {state.filtered.length}
-            </Text>
-          </Group>
-          <Button
-            variant="default"
-            size="xs"
-            leftSection={<IconDownload size={14} />}
-            disabled={
-              !state.filtered.length ||
-              state.dropdowns.isPending ||
-              !!state.dropdowns.error ||
-              (kind === "expense" &&
-                (state.paymentMethods.isPending ||
-                  !!state.paymentMethods.error))
-            }
-            onClick={() =>
-              exportCsv(
-                state.filtered,
-                `landar-${kind}`,
-                state.paymentMethods.data ?? [],
-                state.dropdowns.data,
-              )
-            }
-          >
-            Export CSV
-          </Button>
-        </Group>
-        <Group px="md" pb="lg" gap="sm" align="flex-end">
-          <TextInput
-            aria-label="Search records"
-            placeholder="Search records…"
-            leftSection={<IconSearch size={15} />}
-            value={state.search}
-            onChange={(event) => {
-              state.setSearch(event.currentTarget.value);
-              state.setPage(1);
-            }}
-            flex={1}
-            miw={180}
+          <MobileHeader
+            title={kind === "asset" ? "Assets" : meta.title}
+            period={state.period}
+            onPeriod={state.setPeriod}
           />
-          <Select
-            aria-label="Filter category"
-            placeholder={kind === "revenue" ? "All streams" : "All categories"}
-            data={state.categories}
-            value={state.category}
-            onChange={(value) => {
-              state.setCategory(value);
-              state.setPage(1);
-            }}
-            clearable
-            w={170}
-          />
-          {kind === "expense" && (
-            <Select
-              aria-label="Filter payment method"
-              placeholder="All payment methods"
-              clearable
-              searchable
-              w={190}
-              value={state.method}
-              onChange={(value) => {
-                state.setMethod(value);
-                state.setPage(1);
-              }}
-              data={[
-                { value: "unassigned", label: "Unassigned" },
-                ...(state.paymentMethods.data ?? []).map((method) => ({
-                  value: String(method.id),
-                  label: method.name + (method.active ? "" : " (inactive)"),
-                })),
-              ]}
-            />
-          )}
-          {state.filterFields.map(({ dropdown, assignment }) => (
-            <Select
-              key={assignment.id}
-              aria-label={`Filter ${assignment.label}`}
-              placeholder={`All ${assignment.label}`}
-              clearable
-              searchable
-              w={190}
-              value={state.dropdownFilters[String(assignment.id)] ?? null}
-              onChange={(value) =>
-                state.setDropdownFilter(String(assignment.id), value)
+          <Box p={17} style={mobile.card}>
+            <Group justify="space-between" gap={6}>
+              <Box>
+                <Text fz={13} c="dimmed" mb={4}>
+                  {cards[0].label}
+                </Text>
+                <Text
+                  fz={cards[0].value.length > 11 ? 21 : 30}
+                  style={mobile.heading}
+                >
+                  {state.recordsQuery.isPending || state.recordsQuery.error
+                    ? "—"
+                    : cards[0].value}
+                </Text>
+              </Box>
+              <Button
+                bg={mobile.green}
+                h={44}
+                radius={13}
+                px={13}
+                leftSection={<IconPlus size={17} />}
+                onClick={() => onAdd(kind)}
+              >
+                {kind === "time"
+                  ? "Log time"
+                  : kind[0].toUpperCase() + kind.slice(1)}
+              </Button>
+            </Group>
+            {kind === "expense" ? (
+              <PendingReviews pending={pending} compact onSelect={onSelect} />
+            ) : (
+              <Group
+                justify="space-between"
+                pt={12}
+                mt={14}
+                style={{ borderTop: mobile.edge }}
+              >
+                <Text fz={13} c="dimmed">
+                  {cards[1].label}
+                </Text>
+                <Text fw={700} fz={14}>
+                  {cards[1].value}
+                </Text>
+              </Group>
+            )}
+          </Box>
+          <Group gap={6} mt={13} wrap="nowrap">
+            {kind === "expense" ? (
+              ["", "Personal", "Business"].map((value) => (
+                <UnstyledButton
+                  key={value}
+                  aria-pressed={state.source === value}
+                  onClick={() => state.setSource(value)}
+                  bg={state.source === value ? mobile.green : brand.surface}
+                  c={state.source === value ? brand.surface : brand.muted}
+                  px="clamp(9px,3.5vw,16px)"
+                  py={10}
+                  style={{ borderRadius: 24, border: mobile.edge }}
+                >
+                  <Text fw={600} fz={13}>
+                    {value === "Business" ? "Company" : value || "All"}
+                  </Text>
+                </UnstyledButton>
+              ))
+            ) : (
+              <Text fz={14} fw={600}>
+                {state.filtered.length} records
+              </Text>
+            )}
+            <ActionIcon
+              ml="auto"
+              size={42}
+              aria-expanded={filters}
+              aria-label="Filters and export"
+              onClick={toggle}
+              variant={
+                filters ||
+                state.search ||
+                state.category ||
+                state.method ||
+                Object.values(state.dropdownFilters).some(Boolean)
+                  ? "filled"
+                  : "transparent"
               }
-              data={[
-                { value: "unassigned", label: "Unassigned" },
-                ...dropdown.options.map((option) => ({
-                  value: String(option.id),
-                  label: option.label + (option.active ? "" : " (archived)"),
-                })),
-              ]}
-            />
-          ))}
-          <TextInput
-            label="From"
-            type="date"
-            value={state.start}
-            onChange={(event) => state.setStart(event.currentTarget.value)}
-            w={145}
-            size="xs"
-          />
-          <TextInput
-            label="To"
-            type="date"
-            value={state.end}
-            min={state.start}
-            onChange={(event) => state.setEnd(event.currentTarget.value)}
-            w={145}
-            size="xs"
-          />
-          <Select
-            aria-label="Sort records"
-            data={[
-              { value: "newest", label: "Newest first" },
-              { value: "oldest", label: "Oldest first" },
-            ]}
-            value={state.sort}
-            onChange={state.setSort}
-            w={140}
-          />
-        </Group>
+            >
+              <IconAdjustmentsHorizontal size={22} />
+            </ActionIcon>
+          </Group>
+        </Box>
+      ) : (
+        <>
+          <Group justify="space-between" align="flex-end">
+            <Box>
+              <Title order={1} size={24}>
+                {meta.title}
+              </Title>
+            </Box>
+            <Button
+              leftSection={<IconPlus size={16} />}
+              onClick={() => onAdd(kind)}
+            >
+              Add {meta.singular}
+            </Button>
+          </Group>
+          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+            {cards.map((card) => (
+              <StatCard key={card.label} {...card} icon={meta.icon} />
+            ))}
+          </SimpleGrid>
+        </>
+      )}
+      <Paper p={0} bg={phone ? "transparent" : undefined} withBorder={!phone}>
+        <Collapse in={!phone || filters}>
+          <Box bg={brand.surface} mb={phone ? 14 : 0}>
+            <Group p="md" justify="space-between">
+              <Group gap={10}>
+                <Text fw={600}>
+                  All{" "}
+                  {kind === "time"
+                    ? "time entries"
+                    : kind === "asset"
+                      ? "assets"
+                      : kind === "expense"
+                        ? "expenses"
+                        : "revenue"}
+                </Text>
+                <Text c="dimmed" size="xs">
+                  {state.filtered.length}
+                </Text>
+              </Group>
+              <Button
+                variant="default"
+                size="xs"
+                leftSection={<IconDownload size={14} />}
+                disabled={
+                  !state.filtered.length ||
+                  state.dropdowns.isPending ||
+                  !!state.dropdowns.error ||
+                  (kind === "expense" &&
+                    (state.paymentMethods.isPending ||
+                      !!state.paymentMethods.error))
+                }
+                onClick={() =>
+                  exportCsv(
+                    state.filtered,
+                    `landar-${kind}`,
+                    state.paymentMethods.data ?? [],
+                    state.dropdowns.data,
+                  )
+                }
+              >
+                Export CSV
+              </Button>
+            </Group>
+            <Group px="md" pb="lg" gap="sm" align="flex-end">
+              <TextInput
+                aria-label="Search records"
+                placeholder="Search records…"
+                leftSection={<IconSearch size={15} />}
+                value={state.search}
+                onChange={(event) => {
+                  state.setSearch(event.currentTarget.value);
+                  state.setPage(1);
+                }}
+                flex={1}
+                miw={180}
+              />
+              <Select
+                aria-label="Filter category"
+                placeholder={
+                  kind === "revenue" ? "All streams" : "All categories"
+                }
+                data={state.categories}
+                value={state.category}
+                onChange={(value) => {
+                  state.setCategory(value);
+                  state.setPage(1);
+                }}
+                clearable
+                w={170}
+              />
+              {kind === "expense" && (
+                <Select
+                  aria-label="Filter payment method"
+                  placeholder="All payment methods"
+                  clearable
+                  searchable
+                  w={190}
+                  value={state.method}
+                  onChange={(value) => {
+                    state.setMethod(value);
+                    state.setPage(1);
+                  }}
+                  data={[
+                    { value: "unassigned", label: "Unassigned" },
+                    ...(state.paymentMethods.data ?? []).map((method) => ({
+                      value: String(method.id),
+                      label: method.name + (method.active ? "" : " (inactive)"),
+                    })),
+                  ]}
+                />
+              )}
+              {state.filterFields.map(({ dropdown, assignment }) => (
+                <Select
+                  key={assignment.id}
+                  aria-label={`Filter ${assignment.label}`}
+                  placeholder={`All ${assignment.label}`}
+                  clearable
+                  searchable
+                  w={190}
+                  value={state.dropdownFilters[String(assignment.id)] ?? null}
+                  onChange={(value) =>
+                    state.setDropdownFilter(String(assignment.id), value)
+                  }
+                  data={[
+                    { value: "unassigned", label: "Unassigned" },
+                    ...dropdown.options.map((option) => ({
+                      value: String(option.id),
+                      label:
+                        option.label + (option.active ? "" : " (archived)"),
+                    })),
+                  ]}
+                />
+              ))}
+              <TextInput
+                label="From"
+                type="date"
+                value={state.start}
+                onChange={(event) => state.setStart(event.currentTarget.value)}
+                w={145}
+                size="xs"
+              />
+              <TextInput
+                label="To"
+                type="date"
+                value={state.end}
+                min={state.start}
+                onChange={(event) => state.setEnd(event.currentTarget.value)}
+                w={145}
+                size="xs"
+              />
+              <Select
+                aria-label="Sort records"
+                data={[
+                  { value: "newest", label: "Newest first" },
+                  { value: "oldest", label: "Oldest first" },
+                ]}
+                value={state.sort}
+                onChange={state.setSort}
+                w={140}
+              />
+            </Group>
+            {phone && (
+              <Button variant="subtle" onClick={state.clear}>
+                Clear filters
+              </Button>
+            )}
+          </Box>
+        </Collapse>
         {kind === "expense" && state.paymentMethods.error && (
           <Alert
             color="red"
@@ -435,15 +573,23 @@ export function RecordsPage({
             </Button>
           </Alert>
         ) : state.filtered.length ? (
-          <Box px="md">
-            <RecordTable
+          phone ? (
+            <MobileRecords
               records={state.visible}
-              kind={kind}
-              onSelect={onSelect}
-              paymentMethods={state.paymentMethods.data ?? []}
               dropdowns={state.dropdowns.data}
+              onSelect={onSelect}
             />
-          </Box>
+          ) : (
+            <Box px="md">
+              <RecordTable
+                records={state.visible}
+                kind={kind}
+                onSelect={onSelect}
+                paymentMethods={state.paymentMethods.data ?? []}
+                dropdowns={state.dropdowns.data}
+              />
+            </Box>
+          )
         ) : (
           <Center py={24}>
             <Stack align="center" gap="sm">
@@ -483,6 +629,7 @@ export function RecordsPage({
               : "No records to display"}
           </Text>
           <Pagination
+            siblings={phone ? 0 : 1}
             size="sm"
             total={Math.max(1, Math.ceil(state.filtered.length / 10))}
             value={state.page}

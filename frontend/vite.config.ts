@@ -1,8 +1,32 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "landar-offline-shell",
+      apply: "build",
+      enforce: "post",
+      generateBundle(_, bundle) {
+        const files = [
+          ...Object.keys(bundle),
+          "manifest.webmanifest",
+          "icon-192.png",
+          "icon-512.png",
+          "apple-touch-icon.png",
+        ];
+        this.emitFile({
+          type: "asset",
+          fileName: "sw.js",
+          source: `const cacheName = "landar-shell-${Date.now()}";
+const shell = ${JSON.stringify(files.map((file) => "/" + file))};
+${readFileSync("service-worker.js", "utf8")}`,
+        });
+      },
+    },
+  ],
   build: {
     rollupOptions: {
       output: {

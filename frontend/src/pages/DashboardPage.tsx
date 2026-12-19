@@ -25,9 +25,13 @@ import {
   IconTrendingUp,
 } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
+import { useMobile } from "../hooks/useMobile";
+import { MobileHeader } from "../components/MobileHeader";
+import { MobileOverview, PendingReviews } from "../components/MobileOverview";
 import { useDashboard } from "../hooks/useDashboard";
 import { money } from "../hooks/format";
 import { StatCard } from "../components/StatCard";
+import { MobileRecords } from "../components/MobileRecords";
 import { RecordTable } from "../components/RecordTable";
 import { ActivityChart } from "../components/ActivityChart";
 import type { BusinessRecord, Kind, User } from "../hooks/types";
@@ -41,12 +45,13 @@ export function DashboardPage({
   onAdd: (kind: Kind) => void;
   onSelect: (record: BusinessRecord) => void;
 }) {
-  const state = useDashboard();
+  const phone = useMobile();
+  const state = useDashboard(phone ? "month" : "all");
   const summary = state.summary.data;
   if (state.summary.isPending)
     return (
       <Stack gap="md">
-        <Skeleton height={36} />
+        {phone ? <MobileHeader title="Overview" /> : <Skeleton height={36} />}
         <SimpleGrid cols={{ base: 1, sm: 4 }}>
           {[1, 2, 3, 4].map((key) => (
             <Skeleton height={115} key={key} />
@@ -64,155 +69,187 @@ export function DashboardPage({
         </Button>
       </Alert>
     );
+  const contributions = (
+    <Paper p="md">
+      <Group justify="space-between" mb="sm">
+        <Text fw={600}>Contribution summary</Text>
+        <Text size="xs" c="dimmed">
+          {summary.contributions.length} contributors
+        </Text>
+      </Group>
+      <Table.ScrollContainer minWidth={1100}>
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Partner</Table.Th>
+              <Table.Th>Hours</Table.Th>
+              <Table.Th>Share</Table.Th>
+              <Table.Th>Time value</Table.Th>
+              <Table.Th>Compensation paid</Table.Th>
+              <Table.Th>Personal expenses</Table.Th>
+              <Table.Th>Reimbursements owed</Table.Th>
+              <Table.Th>Capital contributed</Table.Th>
+              <Table.Th>Revenue generated</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {summary.contributions.map((item) => (
+              <Table.Tr key={item.partner}>
+                <Table.Td>
+                  <Text fw={500} size="sm">
+                    {item.partner}
+                  </Text>
+                </Table.Td>
+                <Table.Td>{Number(item.hours)}</Table.Td>
+                <Table.Td>
+                  {(Number(item.hours_percentage) * 100).toLocaleString(
+                    "en-US",
+                    { maximumFractionDigits: 1 },
+                  )}
+                  %
+                </Table.Td>
+                {[
+                  item.time_value,
+                  item.compensation_paid,
+                  item.personal_expenses,
+                  item.reimbursements_owed,
+                  item.capital_contributions,
+                  item.revenue_generated,
+                ].map((value, index) => (
+                  <Table.Td key={index}>{money(value)}</Table.Td>
+                ))}
+              </Table.Tr>
+            ))}
+            {!!summary.contributions.length && (
+              <Table.Tr bg="gray.1">
+                <Table.Td>
+                  <Text size="sm" fw={600}>
+                    Combined
+                  </Text>
+                </Table.Td>
+                <Table.Td>{Number(summary.total_hours)}</Table.Td>
+                <Table.Td>
+                  {Number(summary.total_hours) ? "100%" : "0%"}
+                </Table.Td>
+                {(
+                  [
+                    "time_value",
+                    "compensation_paid",
+                    "personal_expenses",
+                    "reimbursements_owed",
+                    "capital_contributions",
+                    "revenue_generated",
+                  ] as const
+                ).map((key) => (
+                  <Table.Td key={key}>
+                    <Text size="sm" fw={600}>
+                      {money(
+                        summary.contributions.reduce(
+                          (total, item) => total + Number(item[key]),
+                          0,
+                        ),
+                      )}
+                    </Text>
+                  </Table.Td>
+                ))}
+              </Table.Tr>
+            )}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+      {!summary.contributions.length && (
+        <Text c="dimmed" size="sm" py="md">
+          No contributions in this period.
+        </Text>
+      )}
+    </Paper>
+  );
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="center">
-        <Title order={1} size={24}>
-          Overview
-        </Title>
-        <Group gap="sm">
-          <Select
-            aria-label="Dashboard period"
-            size="sm"
-            w={140}
-            value={state.period}
-            onChange={state.setPeriod}
-            allowDeselect={false}
-            data={[
-              { value: "all", label: "All time" },
-              { value: "month", label: "This month" },
-              { value: "year", label: "This year" },
-            ]}
+      {phone ? (
+        <Box>
+          <MobileHeader
+            title="Overview"
+            period={state.period}
+            onPeriod={state.setPeriod}
           />
-          <Button
-            leftSection={<IconPlus size={16} />}
-            onClick={() => onAdd("expense")}
-          >
-            Add expense
-          </Button>
-        </Group>
-      </Group>
-      <SimpleGrid cols={{ base: 2, lg: 4 }} spacing="md">
-        <StatCard
-          label="Revenue received"
-          value={money(summary.revenue_received)}
-          detail={`${money(summary.project_contribution)} project contribution`}
-          icon={IconTrendingUp}
-        />
-        <StatCard
-          label="Total expenses"
-          value={money(summary.expenses)}
-          detail={`${money(summary.reimbursements_owed)} reimbursements owed`}
-          icon={IconReceipt}
-          color="ember"
-        />
-        <StatCard
-          label="Time contributed"
-          value={`${Number(summary.total_hours)} hrs`}
-          detail={`${money(summary.time_value)} contribution value`}
-          icon={IconClock}
-        />
-        <StatCard
-          label="Asset value"
-          value={money(summary.asset_value)}
-          detail={`${summary.asset_count} units · current holdings, all dates`}
-          icon={IconCube}
-          color="stone"
-        />
-      </SimpleGrid>
-      <Paper p="md">
-        <Group justify="space-between" mb="sm">
-          <Text fw={600}>Contribution summary</Text>
-          <Text size="xs" c="dimmed">
-            {summary.contributions.length} contributors
-          </Text>
-        </Group>
-        <Table.ScrollContainer minWidth={1100}>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Partner</Table.Th>
-                <Table.Th>Hours</Table.Th>
-                <Table.Th>Share</Table.Th>
-                <Table.Th>Time value</Table.Th>
-                <Table.Th>Compensation paid</Table.Th>
-                <Table.Th>Personal expenses</Table.Th>
-                <Table.Th>Reimbursements owed</Table.Th>
-                <Table.Th>Capital contributed</Table.Th>
-                <Table.Th>Revenue generated</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {summary.contributions.map((item) => (
-                <Table.Tr key={item.partner}>
-                  <Table.Td>
-                    <Text fw={500} size="sm">
-                      {item.partner}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>{Number(item.hours)}</Table.Td>
-                  <Table.Td>
-                    {(Number(item.hours_percentage) * 100).toLocaleString(
-                      "en-US",
-                      { maximumFractionDigits: 1 },
-                    )}
-                    %
-                  </Table.Td>
-                  {[
-                    item.time_value,
-                    item.compensation_paid,
-                    item.personal_expenses,
-                    item.reimbursements_owed,
-                    item.capital_contributions,
-                    item.revenue_generated,
-                  ].map((value, index) => (
-                    <Table.Td key={index}>{money(value)}</Table.Td>
-                  ))}
-                </Table.Tr>
-              ))}
-              {!!summary.contributions.length && (
-                <Table.Tr bg="gray.1">
-                  <Table.Td>
-                    <Text size="sm" fw={600}>
-                      Combined
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>{Number(summary.total_hours)}</Table.Td>
-                  <Table.Td>
-                    {Number(summary.total_hours) ? "100%" : "0%"}
-                  </Table.Td>
-                  {(
-                    [
-                      "time_value",
-                      "compensation_paid",
-                      "personal_expenses",
-                      "reimbursements_owed",
-                      "capital_contributions",
-                      "revenue_generated",
-                    ] as const
-                  ).map((key) => (
-                    <Table.Td key={key}>
-                      <Text size="sm" fw={600}>
-                        {money(
-                          summary.contributions.reduce(
-                            (total, item) => total + Number(item[key]),
-                            0,
-                          ),
-                        )}
-                      </Text>
-                    </Table.Td>
-                  ))}
-                </Table.Tr>
-              )}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-        {!summary.contributions.length && (
-          <Text c="dimmed" size="sm" py="md">
-            No contributions in this period.
-          </Text>
-        )}
-      </Paper>
+          <MobileOverview summary={summary} period={state.period} />
+          {state.records.isPending ? (
+            <Skeleton height={70} />
+          ) : state.records.error ? (
+            <Alert color="red">{state.records.error.message}</Alert>
+          ) : (
+            <PendingReviews pending={state.pending} onSelect={onSelect} />
+          )}
+        </Box>
+      ) : (
+        <>
+          <Group justify="space-between" align="center">
+            <Title order={1} size={24}>
+              Overview
+            </Title>
+            <Group gap="sm">
+              <Select
+                aria-label="Dashboard period"
+                size="sm"
+                w={140}
+                value={state.period}
+                onChange={state.setPeriod}
+                allowDeselect={false}
+                data={[
+                  { value: "all", label: "All time" },
+                  { value: "month", label: "This month" },
+                  { value: "year", label: "This year" },
+                ]}
+              />
+              <Button
+                leftSection={<IconPlus size={16} />}
+                onClick={() => onAdd("expense")}
+              >
+                Add expense
+              </Button>
+            </Group>
+          </Group>
+          <SimpleGrid cols={{ base: 2, lg: 4 }} spacing="md">
+            <StatCard
+              label="Revenue received"
+              value={money(summary.revenue_received)}
+              detail={`${money(summary.project_contribution)} project contribution`}
+              icon={IconTrendingUp}
+            />
+            <StatCard
+              label="Total expenses"
+              value={money(summary.expenses)}
+              detail={`${money(summary.reimbursements_owed)} reimbursements owed`}
+              icon={IconReceipt}
+              color="ember"
+            />
+            <StatCard
+              label="Time contributed"
+              value={`${Number(summary.total_hours)} hrs`}
+              detail={`${money(summary.time_value)} contribution value`}
+              icon={IconClock}
+            />
+            <StatCard
+              label="Asset value"
+              value={money(summary.asset_value)}
+              detail={`${summary.asset_count} units · current holdings, all dates`}
+              icon={IconCube}
+              color="stone"
+            />
+          </SimpleGrid>
+        </>
+      )}
+      {phone ? (
+        <Accordion variant="contained">
+          <Accordion.Item value="summary">
+            <Accordion.Control>Contribution details</Accordion.Control>
+            <Accordion.Panel>{contributions}</Accordion.Panel>
+          </Accordion.Item>
+        </Accordion>
+      ) : (
+        contributions
+      )}
       <Grid gutter="md">
         <Grid.Col span={{ base: 12, lg: 8 }}>
           <Paper p="md">
@@ -225,12 +262,20 @@ export function DashboardPage({
             {state.records.error ? (
               <Alert color="red">{state.records.error.message}</Alert>
             ) : state.activity.length ? (
-              <RecordTable
-                records={state.activity}
-                onSelect={onSelect}
-                paymentMethods={state.paymentMethods.data ?? []}
-                dropdowns={state.dropdowns.data}
-              />
+              phone ? (
+                <MobileRecords
+                  records={state.activity}
+                  dropdowns={state.dropdowns.data}
+                  onSelect={onSelect}
+                />
+              ) : (
+                <RecordTable
+                  records={state.activity}
+                  onSelect={onSelect}
+                  paymentMethods={state.paymentMethods.data ?? []}
+                  dropdowns={state.dropdowns.data}
+                />
+              )
             ) : (
               <Text c="dimmed" size="sm" py="md">
                 No records in this period.
@@ -240,54 +285,56 @@ export function DashboardPage({
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 4 }}>
           <Stack gap="md">
-            <Paper p="md">
-              <Group justify="space-between" mb="sm">
-                <Text fw={600}>Pending reimbursements</Text>
-                <Badge
-                  variant="light"
-                  color={state.pending.length ? "ember" : "gray"}
-                >
-                  {state.pending.length}
-                </Badge>
-              </Group>
-              {state.pending.length ? (
-                <Stack gap="xs">
-                  {state.pending.slice(0, 5).map((record) => (
-                    <Button
-                      key={record.id}
-                      justify="space-between"
-                      variant="light"
-                      color="ember"
-                      rightSection={<IconArrowRight size={14} />}
-                      onClick={() => onSelect(record)}
-                    >
-                      {record.data.kind === "expense"
-                        ? `${record.data.vendor} · ${money(record.data.amount)}`
-                        : ""}
-                    </Button>
-                  ))}
-                  <Text size="xs" c="dimmed">
-                    {user.role === "admin"
-                      ? "Select an expense to review."
-                      : "Administrator approval required."}
+            {!phone && (
+              <Paper p="md">
+                <Group justify="space-between" mb="sm">
+                  <Text fw={600}>Pending reimbursements</Text>
+                  <Badge
+                    variant="light"
+                    color={state.pending.length ? "ember" : "gray"}
+                  >
+                    {state.pending.length}
+                  </Badge>
+                </Group>
+                {state.pending.length ? (
+                  <Stack gap="xs">
+                    {state.pending.slice(0, 5).map((record) => (
+                      <Button
+                        key={record.id}
+                        justify="space-between"
+                        variant="light"
+                        color="ember"
+                        rightSection={<IconArrowRight size={14} />}
+                        onClick={() => onSelect(record)}
+                      >
+                        {record.data.kind === "expense"
+                          ? `${record.data.vendor} · ${money(record.data.amount)}`
+                          : ""}
+                      </Button>
+                    ))}
+                    <Text size="xs" c="dimmed">
+                      {user.role === "admin"
+                        ? "Select an expense to review."
+                        : "Administrator approval required."}
+                    </Text>
+                  </Stack>
+                ) : (
+                  <Text size="sm" c="dimmed">
+                    No pending reimbursements.
                   </Text>
-                </Stack>
-              ) : (
-                <Text size="sm" c="dimmed">
-                  No pending reimbursements.
-                </Text>
-              )}
-              <Button
-                mt="sm"
-                variant="subtle"
-                size="xs"
-                component={Link}
-                to="/expenses"
-                rightSection={<IconArrowRight size={13} />}
-              >
-                View expenses
-              </Button>
-            </Paper>
+                )}
+                <Button
+                  mt="sm"
+                  variant="subtle"
+                  size="xs"
+                  component={Link}
+                  to="/expenses"
+                  rightSection={<IconArrowRight size={13} />}
+                >
+                  View expenses
+                </Button>
+              </Paper>
+            )}
             <Paper p="md">
               <Group justify="space-between" mb="sm">
                 <Text fw={600}>Outstanding revenue</Text>

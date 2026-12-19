@@ -170,8 +170,8 @@ check:
 	"$$NPM" run type-check
 	"$$NPM" test -- --reporter=dot
 	@cd "$$PROJECT_DIR/backend"
-	"$$UV" run ruff check . --fix
-	"$$UV" run mypy .
-	"$$UV" run pytest
+	"$$UV" run rtk ruff check . --fix
+	"$$UV" run rtk mypy .
+	"$$UV" run rtk pytest
 	cd "$$PROJECT_DIR"
 	for script in deploy/*.sh; do bash -n "$$script"; done
