@@ -32,6 +32,11 @@ export function useAuth() {
   const logout = useMutation({
     mutationFn: () => api<{ message: string }>("/auth/logout", "POST"),
     onSuccess: () => {
+      try {
+        localStorage.removeItem("landar:last-user");
+      } catch {
+        /* No local storage. */
+      }
       client.clear();
       window.location.assign("/");
     },

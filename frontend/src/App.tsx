@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { DeviceDrafts } from "./components/DeviceDrafts";
+import { OfflinePage } from "./pages/OfflinePage";
+import { useNetwork } from "@mantine/hooks";
+import { useState, useEffect } from "react";
 import { Alert, Button, Center, Loader, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -10,11 +13,39 @@ import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { RecordsPage } from "./pages/RecordsPage";
 import { AdminPage } from "./pages/AdminPage";
-import type { BusinessRecord, EditorState, Kind } from "./hooks/types";
+import type { BusinessRecord, EditorState, Kind, User } from "./hooks/types";
 
 export function App() {
   const auth = useAuth();
-  const [editor, setEditor] = useState<EditorState | null>(null);
+
+  const { online } = useNetwork();
+  const [offlineStart, setOfflineStart] = useState(() => !navigator.onLine);
+  const id = auth.me.data?.id;
+  useEffect(() => {
+    if (id && !offlineStart) {
+      try {
+        localStorage.setItem("landar:last-user", String(id));
+      } catch {
+        /* Private storage may be unavailable. */
+      }
+    }
+  }, [id, offlineStart]);
+  if (offlineStart || (!online && !id)) {
+    let previous = 0;
+    try {
+      previous = Number(localStorage.getItem("landar:last-user"));
+    } catch {
+      /* No local drafts. */
+    }
+    return (
+      <OfflinePage
+        userId={previous}
+        finish={() => {
+          if (navigator.onLine) setOfflineStart(false);
+        }}
+      />
+    );
+  }
   if (
     auth.status.isPending ||
     (!auth.status.data?.setup_required &&
@@ -50,6 +81,9 @@ export function App() {
           >
             Try again
           </Button>
+          <Button variant="subtle" onClick={() => setOfflineStart(true)}>
+            Work offline
+          </Button>
         </Alert>
       </Center>
     );
@@ -64,86 +98,104 @@ export function App() {
       />
     );
   }
-  const user = auth.me.data;
+  return (
+    <Workspace key={auth.me.data.id} user={auth.me.data} logout={auth.logout} />
+  );
+}
+
+function Workspace({
+  user,
+  logout,
+}: {
+  user: User;
+  logout: ReturnType<typeof useAuth>["logout"];
+}) {
+  const [editor, setEditor] = useState<EditorState | null>(null);
   const onAdd = (kind: Kind) => setEditor({ kind });
   const onSelect = (record: BusinessRecord) =>
     setEditor({ kind: record.data.kind, record });
   return (
-    <WorkspaceLayout
-      user={user}
-      onAdd={onAdd}
-      onSelect={onSelect}
-      loggingOut={auth.logout.isPending}
-      onLogout={() =>
-        auth.logout.mutate(undefined, {
-          onError: (error) =>
-            notifications.show({ color: "red", message: error.message }),
-        })
-      }
-    >
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <DashboardPage user={user} onAdd={onAdd} onSelect={onSelect} />
-          }
+    <>
+      <WorkspaceLayout
+        user={user}
+        onAdd={onAdd}
+        onSelect={onSelect}
+        loggingOut={logout.isPending}
+        onLogout={() =>
+          logout.mutate(undefined, {
+            onError: (error) =>
+              notifications.show({ color: "red", message: error.message }),
+          })
+        }
+      >
+        <DeviceDrafts
+          userId={user.id}
+          onOpen={(local) => setEditor({ kind: local.data.kind, local })}
         />
-        <Route
-          path="/time"
-          element={
-            <RecordsPage
-              key="time"
-              kind="time"
-              onAdd={onAdd}
-              onSelect={onSelect}
-            />
-          }
-        />
-        <Route
-          path="/expenses"
-          element={
-            <RecordsPage
-              key="expense"
-              kind="expense"
-              onAdd={onAdd}
-              onSelect={onSelect}
-            />
-          }
-        />
-        <Route
-          path="/revenue"
-          element={
-            <RecordsPage
-              key="revenue"
-              kind="revenue"
-              onAdd={onAdd}
-              onSelect={onSelect}
-            />
-          }
-        />
-        <Route
-          path="/assets"
-          element={
-            <RecordsPage
-              key="asset"
-              kind="asset"
-              onAdd={onAdd}
-              onSelect={onSelect}
-            />
-          }
-        />
-        <Route
-          path="/admin"
-          element={
-            user.role === "admin" ? (
-              <AdminPage user={user} />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <DashboardPage user={user} onAdd={onAdd} onSelect={onSelect} />
+            }
+          />
+          <Route
+            path="/time"
+            element={
+              <RecordsPage
+                key="time"
+                kind="time"
+                onAdd={onAdd}
+                onSelect={onSelect}
+              />
+            }
+          />
+          <Route
+            path="/expenses"
+            element={
+              <RecordsPage
+                key="expense"
+                kind="expense"
+                onAdd={onAdd}
+                onSelect={onSelect}
+              />
+            }
+          />
+          <Route
+            path="/revenue"
+            element={
+              <RecordsPage
+                key="revenue"
+                kind="revenue"
+                onAdd={onAdd}
+                onSelect={onSelect}
+              />
+            }
+          />
+          <Route
+            path="/assets"
+            element={
+              <RecordsPage
+                key="asset"
+                kind="asset"
+                onAdd={onAdd}
+                onSelect={onSelect}
+              />
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              user.role === "admin" ? (
+                <AdminPage user={user} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </WorkspaceLayout>
       {editor && (
         <RecordEditor
           key={`${editor.kind}-${editor.record?.id ?? "new"}`}
@@ -152,6 +204,6 @@ export function App() {
           onClose={() => setEditor(null)}
         />
       )}
-    </WorkspaceLayout>
+    </>
   );
 }

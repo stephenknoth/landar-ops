@@ -1,8 +1,9 @@
 """Shared business records, administrator approvals and contribution totals."""
 
+import base64
 from datetime import date
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 
 from app.core.database import connect
 from app.core.security import current_user
@@ -30,9 +31,24 @@ def list_records(kind: Kind | None = None, user: User = Depends(current_user)) -
         db.execute("BEGIN")
         dropdown_values = read_dropdown_values(db)
         rows = db.execute(
-            "SELECT * FROM records WHERE (? IS NULL OR kind = ?) ORDER BY id DESC", (kind, kind)
+            "SELECT * FROM record_details WHERE (? IS NULL OR kind = ?) ORDER BY id DESC",
+            (kind, kind),
         )
         return [read_record(row, dropdown_values.get(row["id"])) for row in rows]
+
+
+@router.get("/records/{record_id}/receipt", response_class=Response)
+def receipt(record_id: int, user: User = Depends(current_user)) -> Response:
+    """Serve a single shared receipt, keeping images out of record lists."""
+    with connect() as db:
+        row = db.execute("SELECT jpeg FROM receipts WHERE record_id = ?", (record_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Receipt not found.")
+    return Response(
+        row["jpeg"],
+        media_type="image/jpeg",
+        headers={"Content-Security-Policy": "default-src 'none'; sandbox"},
+    )
 
 
 @router.post("/records", status_code=201)
@@ -70,6 +86,11 @@ def create_record(
             ),
         )
         assert cursor.lastrowid is not None
+        if isinstance(payload, RecordCreate) and payload.receipt_jpeg:
+            db.execute(
+                "INSERT INTO receipts VALUES (?, ?)",
+                (cursor.lastrowid, base64.b64decode(payload.receipt_jpeg)),
+            )
         save_record_dropdowns(
             db,
             cursor.lastrowid,
@@ -80,7 +101,7 @@ def create_record(
         )
         audit(db, user, f"{data.kind.title()} record created", f"Record #{cursor.lastrowid}")
         return read_record(
-            db.execute("SELECT * FROM records WHERE id = ?", (cursor.lastrowid,)).fetchone(),
+            db.execute("SELECT * FROM record_details WHERE id = ?", (cursor.lastrowid,)).fetchone(),
             read_dropdown_values(db, cursor.lastrowid).get(cursor.lastrowid),
         )
 
@@ -128,13 +149,21 @@ def update_record(
                 "Paid",
                 "Rejected",
             ) or data.reimbursement_status in ("Approved", "Paid", "Rejected"):
-                if data != old.data:
+                if data != old.data or payload.receipt_jpeg is not None:
                     raise HTTPException(
                         403, "An administrator must change an approved, paid or rejected expense."
                     )
         save_record_dropdowns(
             db, record_id, data, payload.dropdown_values, payload.dropdown_revision, user, old
         )
+        if payload.receipt_jpeg is not None:
+            if payload.receipt_jpeg:
+                db.execute(
+                    "INSERT OR REPLACE INTO receipts VALUES (?, ?)",
+                    (record_id, base64.b64decode(payload.receipt_jpeg)),
+                )
+            else:
+                db.execute("DELETE FROM receipts WHERE record_id = ?", (record_id,))
         db.execute(
             "UPDATE records SET payload = ?, updated_by = ?, revision = revision + 1, "
             "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
@@ -142,7 +171,7 @@ def update_record(
         )
         audit(db, user, f"{data.kind.title()} record updated", f"Record #{record_id}")
         return read_record(
-            db.execute("SELECT * FROM records WHERE id = ?", (record_id,)).fetchone(),
+            db.execute("SELECT * FROM record_details WHERE id = ?", (record_id,)).fetchone(),
             read_dropdown_values(db, record_id).get(record_id),
         )
 

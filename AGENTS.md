@@ -86,7 +86,7 @@ Before reporting a task as complete, agents MUST run the following pipeline loca
 
 ** When running tests, filter for ONLY failing tests **
 
-1. **Format & Lint:** Run `uv run ruff check . --fix` and `npm run lint -- --fix` to verify style conformances.
+1. **Format & Lint:** Run `uv run ruff check . --fix` and `npm run lint -- --fix` to verify style conformances. Run `uv run ruff format .` to format code.
 2. **Regression Tests:** Execute `uv run pytest` and ensure all backend and frontend unit tests pass successfully.
 
 @RTK.md

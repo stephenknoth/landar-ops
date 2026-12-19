@@ -88,4 +88,12 @@ if frontend.is_dir():
         """Serve the React entrypoint for client-side application routes."""
         if path.startswith("api/"):
             return JSONResponse(status_code=404, content={"detail": "Endpoint not found."})
+        if path in {
+            "sw.js",
+            "manifest.webmanifest",
+            "icon-192.png",
+            "icon-512.png",
+            "apple-touch-icon.png",
+        }:
+            return FileResponse(frontend / path, headers={"Cache-Control": "no-cache"})
         return FileResponse(frontend / "index.html")

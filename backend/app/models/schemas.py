@@ -1,5 +1,6 @@
 """Typed request and response contracts shared by application routes."""
 
+import base64
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -305,19 +306,26 @@ class DropdownCatalog(Model):
     lists: list[DropdownList]
 
 
-class RecordDropdownInput(Model):
+class RecordCreate(Model):
     """Patch selected identifiers; omitted keys preserve historical selections."""
 
+    data: Entry
     dropdown_values: (
         dict[Annotated[int, Field(ge=1)], Annotated[int, Field(ge=1, strict=True)] | None] | None
     ) = Field(default=None, max_length=100)
     dropdown_revision: int | None = Field(default=None, ge=0)
+    receipt_jpeg: str | None = Field(default=None, max_length=1_000_000)
 
-
-class RecordCreate(RecordDropdownInput):
-    """Create a record and its independently stored custom dropdown values."""
-
-    data: Entry
+    @model_validator(mode="after")
+    def validate_receipt(self) -> "RecordCreate":
+        """Allow a bounded base64 JPEG on expenses, or an empty string to remove it."""
+        if self.receipt_jpeg is not None and not isinstance(self.data, ExpenseEntry):
+            raise ValueError("Only expenses can have receipts.")
+        if self.receipt_jpeg:
+            image = base64.b64decode(self.receipt_jpeg, validate=True)
+            if not image.startswith(b"\xff\xd8\xff") or not image.endswith(b"\xff\xd9"):
+                raise ValueError("Choose a JPEG receipt image.")
+        return self
 
 
 class Record(Model):
@@ -330,13 +338,13 @@ class Record(Model):
     updated_at: str
     revision: int
     source: str
+    has_receipt: bool = False
     dropdown_values: dict[int, int] = Field(default_factory=dict)
 
 
-class RecordUpdate(RecordDropdownInput):
+class RecordUpdate(RecordCreate):
     """Replace a record only when its revision is current."""
 
-    data: Entry
     revision: int = Field(ge=1)
 
 

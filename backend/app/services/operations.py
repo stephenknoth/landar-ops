@@ -29,6 +29,7 @@ def read_record(row: sqlite3.Row, dropdown_values: dict[int, int] | None = None)
         updated_at=row["updated_at"],
         revision=row["revision"],
         source=row["source"],
+        has_receipt=row["has_receipt"] if "has_receipt" in row.keys() else False,
         dropdown_values=dropdown_values or {},
     )
 

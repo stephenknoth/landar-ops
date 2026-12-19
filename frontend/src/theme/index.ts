@@ -110,3 +110,23 @@ export const theme = createTheme({
     TextInput: { defaultProps: { size: "sm" } },
   },
 });
+
+export const mobile = {
+  green: "#283d30",
+  accent: "#b94f28",
+  sage: "#e4ebdd",
+  copper: "#f8e7dc",
+  edge: "1px solid " + brand.border,
+  card: {
+    background: brand.surface,
+    border: "1px solid #232c2012",
+    borderRadius: 19,
+    boxShadow: "0 3px 5px #30332505, 0 1px 1px #45453107",
+  },
+  heading: {
+    fontFamily: brand.heading,
+    fontWeight: 800,
+    letterSpacing: "-.026em",
+    lineHeight: 1.1,
+  },
+};

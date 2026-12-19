@@ -46,6 +46,13 @@ def initialize() -> None:
                 updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
                 revision INTEGER NOT NULL DEFAULT 1, source TEXT NOT NULL DEFAULT 'Application'
             );
+            CREATE TABLE IF NOT EXISTS receipts (
+                record_id INTEGER PRIMARY KEY REFERENCES records(id) ON DELETE CASCADE,
+                jpeg BLOB NOT NULL
+            );
+            CREATE VIEW IF NOT EXISTS record_details AS
+                SELECT records.*, receipts.record_id IS NOT NULL AS has_receipt
+                FROM records LEFT JOIN receipts ON records.id = receipts.record_id;
             CREATE TABLE IF NOT EXISTS audit (
                 id INTEGER PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL,
                 target TEXT NOT NULL,

@@ -12,11 +12,12 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { IconArrowRight } from "@tabler/icons-react";
+import { useMobile } from "../hooks/useMobile";
+import { IconMail, IconLock, IconArrowRight } from "@tabler/icons-react";
 import { MountainMark } from "../components/MountainMark";
 import { useLoginForm } from "../hooks/useLoginForm";
 import type { UserInput } from "../hooks/types";
-import { brand } from "../theme";
+import { brand, mobile } from "../theme";
 import basecamp from "../theme/assets/basecamp.jpg";
 
 export function LoginPage({
@@ -30,6 +31,7 @@ export function LoginPage({
   error: Error | null;
   onSubmit: (input: UserInput) => Promise<unknown>;
 }) {
+  const phone = useMobile();
   const form = useLoginForm(onSubmit);
   return (
     <SimpleGrid
@@ -41,13 +43,27 @@ export function LoginPage({
       <BackgroundImage
         src={basecamp}
         pos="relative"
-        style={{ backgroundPosition: "center 60%" }}
+        style={{ backgroundPosition: phone ? "center 50%" : "center 60%" }}
       >
-        <Overlay color="#15200f" backgroundOpacity={0.43} zIndex={0} />
+        <Overlay
+          color="#15200f"
+          gradient={
+            phone
+              ? "linear-gradient(180deg,#142a25b0,#1a231200 44%,#17201433 57%,#101e14e8 96%)"
+              : undefined
+          }
+          backgroundOpacity={0.43}
+          zIndex={0}
+        />
         <Stack
           justify="space-between"
-          p={{ base: 28, sm: 44, lg: 58 }}
-          mih={{ base: 380, md: "100dvh" }}
+          p={{ base: 26, sm: 44, lg: 58 }}
+          pt={phone ? "calc(26px + env(safe-area-inset-top))" : undefined}
+          pb={phone ? 65 : undefined}
+          mih={{
+            base: setup ? "36dvh" : "clamp(310px, 58dvh, 670px)",
+            md: "100dvh",
+          }}
           c={brand.sidebarText}
           pos="relative"
           style={{ zIndex: 1 }}
@@ -61,7 +77,7 @@ export function LoginPage({
           <Box mt={60} mb={{ base: 0, md: 30 }}>
             <Title
               order={1}
-              size="clamp(42px, 5vw, 76px)"
+              size={phone ? "clamp(34px,11vw,46px)" : "clamp(42px, 5vw, 76px)"}
               lh={0.99}
               lts={-2}
               c={brand.sidebarText}
@@ -76,7 +92,12 @@ export function LoginPage({
       <Stack
         justify="center"
         p={{ base: 28, sm: 48, lg: 72 }}
-        mih={{ base: 520, md: "100dvh" }}
+        mih={{ base: 0, md: "100dvh" }}
+        mt={phone ? -35 : 0}
+        bg={brand.background}
+        pos="relative"
+        style={phone ? { borderRadius: "26px 26px 0 0" } : undefined}
+        pb={phone ? "calc(30px + env(safe-area-inset-bottom))" : undefined}
       >
         <Box w="100%" maw={410} mx="auto">
           <Title order={2} size={28} mb="lg">
@@ -93,7 +114,7 @@ export function LoginPage({
               void form.submit().catch(() => undefined);
             }}
           >
-            <Stack gap="lg">
+            <Stack gap={phone ? 14 : "lg"}>
               {setup && (
                 <TextInput
                   label="Your name"
@@ -108,6 +129,20 @@ export function LoginPage({
               )}
               <TextInput
                 label="Email address"
+                radius={phone ? 12 : undefined}
+                leftSection={phone ? <IconMail size={19} /> : undefined}
+                styles={
+                  phone
+                    ? {
+                        input: { height: 50 },
+                        label: {
+                          fontSize: 13,
+                          fontWeight: 600,
+                          marginBottom: 5,
+                        },
+                      }
+                    : undefined
+                }
                 placeholder="you@company.com"
                 type="email"
                 autoComplete="username"
@@ -118,6 +153,20 @@ export function LoginPage({
               />
               <PasswordInput
                 label="Password"
+                radius={phone ? 12 : undefined}
+                leftSection={phone ? <IconLock size={19} /> : undefined}
+                styles={
+                  phone
+                    ? {
+                        input: { height: 50 },
+                        label: {
+                          fontSize: 13,
+                          fontWeight: 600,
+                          marginBottom: 5,
+                        },
+                      }
+                    : undefined
+                }
                 placeholder={setup ? "At least 12 characters" : "Your password"}
                 minLength={setup ? 12 : 1}
                 maxLength={256}
@@ -132,6 +181,9 @@ export function LoginPage({
               {error && <Alert color="red">{error.message}</Alert>}
               <Button
                 type="submit"
+                h={phone ? 54 : undefined}
+                bg={phone ? mobile.green : undefined}
+                radius={phone ? 14 : undefined}
                 size="md"
                 fullWidth
                 loading={pending}

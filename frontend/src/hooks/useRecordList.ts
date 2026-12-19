@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
+import { localDate } from "./format";
 import { useWorkspace } from "./useWorkspace";
 import type { Kind } from "./types";
 import { assignedDropdowns, dropdownDisplayValues } from "./dropdowns";
 
-export function useRecordList(kind?: Kind) {
+export function useRecordList(kind?: Kind, initialPeriod = "all") {
   const workspace = useWorkspace();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -11,9 +12,33 @@ export function useRecordList(kind?: Kind) {
   const [dropdownFilters, setDropdownFilters] = useState<
     Record<string, string | null>
   >({});
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
   const [page, setPage] = useState(1);
+  const [period, setPeriod] = useState(initialPeriod);
+  const [source, setSource] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const now = new Date();
+  const start =
+    period === "month"
+      ? localDate(new Date(now.getFullYear(), now.getMonth(), 1))
+      : period === "year"
+        ? now.getFullYear() + "-01-01"
+        : period === "custom"
+          ? from
+          : "";
+  const end = period === "custom" ? to : period === "all" ? "" : localDate(now);
+  const setStart = (value: string) => {
+    setPeriod("custom");
+    setFrom(value);
+    setTo(end);
+    setPage(1);
+  };
+  const setEnd = (value: string) => {
+    setPeriod("custom");
+    setFrom(start);
+    setTo(value);
+    setPage(1);
+  };
   const [sort, setSort] = useState<string | null>("newest");
   const records = useMemo(
     () =>
@@ -71,6 +96,8 @@ export function useRecordList(kind?: Kind) {
         ].some((value) =>
           String(value).toLowerCase().includes(search.toLowerCase()),
         ) &&
+        (!source ||
+          (data.kind === "expense" && data.payment_source === source)) &&
         (!category ||
           (data.kind === "revenue" ? data.revenue_stream : data.category) ===
             category) &&
@@ -110,12 +137,24 @@ export function useRecordList(kind?: Kind) {
     setCategory(null);
     setMethod(null);
     setDropdownFilters({});
-    setStart("");
-    setEnd("");
+    setPeriod("all");
+    setSource("");
+    setFrom("");
+    setTo("");
     setPage(1);
   };
   return {
     ...workspace,
+    period,
+    setPeriod: (value: string) => {
+      setPeriod(value);
+      setPage(1);
+    },
+    source,
+    setSource: (value: string) => {
+      setSource(value);
+      setPage(1);
+    },
     recordsQuery: workspace.records,
     records,
     filtered,

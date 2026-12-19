@@ -1,9 +1,10 @@
+import { useMobile } from "../hooks/useMobile";
+import { MobileLayout } from "./MobileLayout";
 import type { ReactNode } from "react";
 import {
   AppShell,
   Avatar,
   Box,
-  Burger,
   Button,
   Divider,
   Group,
@@ -53,11 +54,11 @@ export function WorkspaceLayout({
   onLogout: () => void;
   loggingOut: boolean;
 }) {
-  const [opened, { toggle, close }] = useDisclosure();
   const [account, accountActions] = useDisclosure();
   const [search, searchActions] = useDisclosure();
   useHotkeys([["mod+k", () => searchActions.open()]]);
   const location = useLocation();
+  const mobile = useMobile();
   const links = [
     { to: "/", label: "Overview", icon: IconLayoutDashboard },
     { to: "/time", label: "Time tracker", icon: IconClock },
@@ -68,10 +69,37 @@ export function WorkspaceLayout({
   const active =
     links.find((link) => link.to === location.pathname)?.label ??
     "Administration";
+  const dialogs = (
+    <>
+      {account && <AccountModal user={user} onClose={accountActions.close} />}
+      {search && (
+        <GlobalSearch onClose={searchActions.close} onSelect={onSelect} />
+      )}
+    </>
+  );
+  if (mobile)
+    return (
+      <>
+        <MobileLayout
+          user={user}
+          onAccount={accountActions.open}
+          onSearch={searchActions.open}
+          onAdd={onAdd}
+          onLogout={onLogout}
+          loggingOut={loggingOut}
+        >
+          {children}
+        </MobileLayout>
+        {dialogs}
+      </>
+    );
   return (
     <AppShell
       header={{ height: 60 }}
-      navbar={{ width: 235, breakpoint: "sm", collapsed: { mobile: !opened } }}
+      navbar={{
+        width: 235,
+        breakpoint: "sm",
+      }}
       padding={{ base: 12, md: 20 }}
       styles={{
         main: { background: brand.background },
@@ -116,7 +144,6 @@ export function WorkspaceLayout({
                 to={link.to}
                 label={link.label}
                 active={location.pathname === link.to}
-                onClick={close}
                 leftSection={<link.icon size={18} stroke={1.5} />}
                 rightSection={
                   location.pathname === link.to ? (
@@ -165,7 +192,6 @@ export function WorkspaceLayout({
               <NavLink
                 component={Link}
                 to="/admin"
-                onClick={close}
                 label="Administration"
                 leftSection={<IconShieldCheck size={18} stroke={1.5} />}
                 active={location.pathname === "/admin"}
@@ -208,13 +234,7 @@ export function WorkspaceLayout({
               <Menu.Dropdown>
                 {(["time", "expense", "revenue", "asset"] as const).map(
                   (kind) => (
-                    <Menu.Item
-                      key={kind}
-                      onClick={() => {
-                        onAdd(kind);
-                        close();
-                      }}
-                    >
+                    <Menu.Item key={kind} onClick={() => onAdd(kind)}>
                       Add {kind === "time" ? "time entry" : kind}
                     </Menu.Item>
                   ),
@@ -232,13 +252,6 @@ export function WorkspaceLayout({
           gap="sm"
         >
           <Group gap="md">
-            <Burger
-              aria-label={opened ? "Close navigation" : "Open navigation"}
-              opened={opened}
-              onClick={toggle}
-              hiddenFrom="sm"
-              size="sm"
-            />
             <Text size="xs" c="dimmed" visibleFrom="md">
               Workspace{" "}
               <Text span c="gray.5" mx={10}>
@@ -332,10 +345,7 @@ export function WorkspaceLayout({
           {children}
         </Box>
       </AppShell.Main>
-      {account && <AccountModal user={user} onClose={accountActions.close} />}
-      {search && (
-        <GlobalSearch onClose={searchActions.close} onSelect={onSelect} />
-      )}
+      {dialogs}
     </AppShell>
   );
 }

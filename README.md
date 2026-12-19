@@ -43,6 +43,15 @@ The first visit creates the administrator account. There are no default credenti
 
 The database is created at `backend/data/landar.sqlite3`. Its path can be overridden with `LANDAR_DB`. The original workbook's two verified time entries are imported once when a database is initialized. Test data and test passwords are never imported into the application database.
 
+## Mobile app and offline drafts
+
+Open the production build over HTTPS and use the browser’s install or Add to Home Screen action. Sign in once in the installed app while online. For local testing, `make start` serves the production build on localhost. The Vite development server does not register the service worker.
+
+- **Overview** opens on this month on phones. Use the period picker for older records. Tap **+** to add a record. **More** includes revenue, assets, account settings, and administration for admins.
+- **Add receipt** accepts a photo or image file. The browser resizes the image and sends a JPEG with the expense. The server stores one image per expense in SQLite. Signed-in workspace members can view it. Editing or deleting it follows the same approval and revision checks as the expense. Receipt URLs still work.
+- **Save draft on device** keeps new time and expense entries, including attached photos, in local browser storage. An offline restart offers a shorter form for the last signed-in account. Reconnect, sign in to that account, then choose **Review drafts** to complete and submit each entry. Reconnecting alone never submits a draft. Editing existing records and making approval decisions require a connection.
+- The service worker caches only the app shell and static files. Drafts persist on the device across sign-outs until submitted or deleted. Use a trusted device. Clearing site data can erase unsent drafts.
+
 ## What is included
 
 - Overview with contribution totals, monthly time and cash activity, contributor shares, and reimbursements awaiting review.
@@ -89,7 +98,7 @@ The only completed source rows were Annalou's 2.25 hours in Administration and N
 - Time categories (25), expense categories (20), and revenue streams (14) come from the source workbook's validation lists, verified through its Excel export on December 15, 2026. Startup imports the snapshot in `backend/app/core/workbook_dropdowns.json` once and extends existing category lists without replacing renamed or archived choices. Administrators can manage the imported lists. Defined-choice fields use selects in the add/edit forms; legacy selections remain available on existing records. The workbook has no asset-category validation list, so that field remains descriptive text unless an administrator assigns a list.
 - Financial dropdowns include the workbook's missing Member Loan, Pending Review, and all six ownership classifications. Company, Company Expense, Pending Approval, Reimbursed, and Not Applicable display the workbook wording while retaining the existing stored values Business, Business Expense, Pending, Paid, and Not applicable. Rejected remains an additional administrator decision. Legacy ownership values remain readable and selectable on their saved records. Loans require Personal funding and do not count as capital contributions or approved reimbursements.
 
-The source workbook is unchanged. This is an independent database application with a one-time import of its existing complete records. Live Google Sheets synchronization, receipt file uploads, email invitations, and password recovery by email are not implemented. Admins create accounts and set/reset passwords; users can change their own password.
+The source workbook is unchanged. This is an independent database application with a one-time import of its existing complete records. Live Google Sheets synchronization, email invitations, and password recovery by email are not implemented. Admins create accounts and set or reset passwords. Users can change their own password.
 
 ## Verify
 

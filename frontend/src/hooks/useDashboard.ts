@@ -2,8 +2,8 @@ import { useState } from "react";
 import { localDate } from "./format";
 import { useWorkspace } from "./useWorkspace";
 
-export function useDashboard() {
-  const [period, setPeriod] = useState<string | null>("all");
+export function useDashboard(initialPeriod = "all") {
+  const [period, setPeriod] = useState<string | null>(initialPeriod);
   const [chart, setChart] = useState("time");
   const now = new Date();
   const start =
