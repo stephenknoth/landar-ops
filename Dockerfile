@@ -5,6 +5,7 @@ WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY frontend/ ./
+ARG VITE_ANALYTICS_SITE_ID
 RUN npm run build
 
 FROM python:3.12-slim-bookworm AS runtime

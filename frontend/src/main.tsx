@@ -10,6 +10,17 @@ import { App } from "./App";
 import { theme } from "./theme";
 import "./theme/fonts";
 
+const analyticsSiteId = import.meta.env.VITE_ANALYTICS_SITE_ID;
+if (analyticsSiteId) {
+  const script = document.createElement("script");
+  script.defer = true;
+  script.src = "https://a.stephenknoth.com/static/tracker.js";
+  script.dataset.site = analyticsSiteId;
+  script.crossOrigin = "anonymous";
+  script.referrerPolicy = "no-referrer";
+  document.head.appendChild(script);
+}
+
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
     console.warn("Offline startup unavailable", error);

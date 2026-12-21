@@ -121,6 +121,8 @@ Add these Actions repository variables:
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | Lándar deployment service account email |
 | `DEPLOY_ENABLED` | Leave unset or `false` until setup and migration are complete |
 
+Set `VITE_ANALYTICS_SITE_ID` in the GitHub `production` environment to the analytics site ID. The release image embeds it at frontend build time. Leave it unset to disable tracking.
+
 These identifiers are configuration, not credentials. Google Cloud access uses short-lived OIDC credentials; the local GitHub SSH key is only for Git access and is unrelated to deployment authentication. Application settings stay on the VM. Actions are pinned to the same commits as the reference repository; Dependabot checks them weekly.
 
 Once CI, VM registry authentication, IAP SSH/sudo access, DNS/Caddy, and database migration are verified, set `DEPLOY_ENABLED=true`. The next push to `main` deploys automatically; **Actions → Release → Run workflow** can release the current `main` commit.

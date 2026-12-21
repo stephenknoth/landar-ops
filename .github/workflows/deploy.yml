@@ -35,6 +35,7 @@ jobs:
       GCP_VM_ZONE: ${{ vars.GCP_VM_ZONE }}
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      VITE_ANALYTICS_SITE_ID: ${{ vars.VITE_ANALYTICS_SITE_ID }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -54,6 +55,7 @@ jobs:
         run: |
           docker build --pull --platform linux/amd64 --target runtime \
             --build-arg "APP_COMMIT=$GITHUB_SHA" \
+            --build-arg "VITE_ANALYTICS_SITE_ID=$VITE_ANALYTICS_SITE_ID" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --tag "$IMAGE_TAG" .
@@ -64,6 +66,16 @@ jobs:
           workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.8.22"
+          enable-cache: false
+      - name: Install NumPy for IAP tunnel performance
+        shell: bash
+        run: |
+          gcloud_python=$(gcloud info --format="value(basic.python_location)")
+          uv pip install --system --python "$gcloud_python" numpy
+          echo "CLOUDSDK_PYTHON_SITEPACKAGES=1" >> "$GITHUB_ENV"
       - name: Publish image and record its digest
         id: image
         shell: bash
