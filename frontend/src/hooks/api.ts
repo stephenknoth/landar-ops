@@ -49,6 +49,9 @@ export async function refreshWorkspace(client: QueryClient): Promise<void> {
   await Promise.all(
     [
       "records",
+      "events",
+      "transactions",
+      "transaction-imports",
       "summary",
       "users",
       "audit",

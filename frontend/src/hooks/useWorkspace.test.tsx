@@ -231,6 +231,7 @@ describe("shared record flows", () => {
         delivered_by: "Nathalie",
         contract_value: entry.contract,
         amount_received: entry.received,
+        receipt_mode: index === 0 ? "Transaction-backed" : "Manual",
         direct_expenses: "0.00",
         member_compensation: "0.00",
         payment_status: entry.status,
@@ -245,7 +246,9 @@ describe("shared record flows", () => {
             ? emptySummary
             : url.includes("/payment-methods")
               ? []
-              : records,
+              : url.includes("/transactions")
+                ? [{ business_date: `${year}-01-01`, net_sales: "400.00", project_revenue_id: 1 }, { business_date: `${year}-01-01`, net_sales: "7.50", project_revenue_id: null }]
+                : records,
         ),
       ),
     );
@@ -253,6 +256,7 @@ describe("shared record flows", () => {
     const { result } = renderHook(() => useDashboard(), { wrapper });
     await waitFor(() => expect(result.current.records.isSuccess).toBe(true));
     expect(result.current.outstandingRevenue).toBe(800);
+    await waitFor(() => expect(result.current.months[0].revenue).toBe(467.5));
     expect(result.current.unpaidCount).toBe(1);
     expect(result.current.partialCount).toBe(1);
     act(() => result.current.setPeriod("year"));

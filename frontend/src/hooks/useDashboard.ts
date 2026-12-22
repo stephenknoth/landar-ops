@@ -1,3 +1,4 @@
+import { useTransactions, sumMoney } from "./useTransactions";
 import { useState } from "react";
 import { localDate } from "./format";
 import { useWorkspace } from "./useWorkspace";
@@ -14,6 +15,11 @@ export function useDashboard(initialPeriod = "all") {
         : "";
   const end = period === "all" ? "" : localDate(now);
   const workspace = useWorkspace(start, end);
+  const transactions = useTransactions();
+  const sales = (transactions.data ?? []).filter(
+    (t) =>
+      (!start || t.business_date >= start) && (!end || t.business_date <= end),
+  );
   const records = (workspace.records.data ?? []).filter(
     ({ data }) =>
       data.kind === "asset" ||
@@ -62,8 +68,14 @@ export function useDashboard(initialPeriod = "all") {
       ),
       revenue: entries.reduce(
         (sum, { data }) =>
-          sum + (data.kind === "revenue" ? Number(data.amount_received) : 0),
-        0,
+          sum +
+          (data.kind === "revenue" && data.receipt_mode !== "Transaction-backed"
+            ? Number(data.amount_received)
+            : 0),
+        sumMoney(
+          sales.filter((t) => t.business_date.startsWith(prefix)),
+          "net_sales",
+        ),
       ),
       expense: entries.reduce(
         (sum, { data }) =>

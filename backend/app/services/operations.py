@@ -17,6 +17,7 @@ from app.models.schemas import (
     TimeEntry,
     User,
 )
+from app.models.transactions import Transaction
 
 
 def read_record(row: sqlite3.Row, dropdown_values: dict[int, int] | None = None) -> Record:
@@ -46,7 +47,12 @@ def audit(db: sqlite3.Connection, user: User, action: str, target: str) -> None:
     )
 
 
-def summarize(records: list[Record], start: date | None, end: date | None) -> Summary:
+def summarize(
+    records: list[Record],
+    start: date | None,
+    end: date | None,
+    transactions: list[Transaction] | None = None,
+) -> Summary:
     """Reproduce workbook contribution formulas with exact decimal arithmetic."""
     contributions: dict[str, Contribution] = {}
     expenses = revenue = project_contribution = asset_value = Decimal(0)
@@ -78,19 +84,35 @@ def summarize(records: list[Record], start: date | None, end: date | None) -> Su
                     elif entry.reimbursement_status == "Pending":
                         pending += 1
         elif isinstance(entry, RevenueEntry):
-            revenue += entry.amount_received
+            if entry.receipt_mode == "Manual":
+                revenue += entry.amount_received
             project_contribution += (
                 entry.amount_received - entry.direct_expenses - entry.member_compensation
             )
             item = contributions.setdefault(
                 entry.generated_by, Contribution(partner=entry.generated_by)
             )
-            item.revenue_generated += entry.amount_received
+            if entry.receipt_mode == "Manual":
+                item.revenue_generated += entry.amount_received
+    fees = Decimal(0)
+    for transaction in transactions or []:
+        if (start and transaction.business_date < start) or (
+            end and transaction.business_date > end
+        ):
+            continue
+        revenue += transaction.net_sales
+        fees += transaction.processing_fees
+        if transaction.partner:
+            item = contributions.setdefault(
+                transaction.partner, Contribution(partner=transaction.partner)
+            )
+            item.revenue_generated += transaction.net_sales
     hours = sum((item.hours for item in contributions.values()), Decimal(0))
     for item in contributions.values():
         item.hours_percentage = item.hours / hours if hours else Decimal(0)
     return Summary(
         total_hours=hours,
+        transaction_processing_fees=fees,
         time_value=sum((item.time_value for item in contributions.values()), Decimal(0)),
         expenses=expenses,
         revenue_received=revenue,

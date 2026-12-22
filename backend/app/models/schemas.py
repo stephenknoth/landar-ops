@@ -112,6 +112,7 @@ class TimeEntry(Model):
     """Time contribution and compensation."""
 
     kind: Literal["time"] = "time"
+    event_id: int | None = None
     date: date
     partner: Name
     category: Name
@@ -127,6 +128,7 @@ class ExpenseEntry(Model):
     """Expense funding, financial treatment and reimbursement."""
 
     kind: Literal["expense"] = "expense"
+    event_id: int | None = None
     date: date
     paid_by: Name
     vendor: Name
@@ -171,6 +173,7 @@ class RevenueEntry(Model):
     """Project revenue, receipts and direct costs."""
 
     kind: Literal["revenue"] = "revenue"
+    event_id: int | None = None
     date: date
     revenue_stream: Name
     project: Text = ""
@@ -179,6 +182,7 @@ class RevenueEntry(Model):
     delivered_by: Name
     contract_value: Money
     amount_received: Money = Decimal(0)
+    receipt_mode: Literal["Manual", "Transaction-backed"] = "Manual"
     direct_expenses: Money = Decimal(0)
     member_compensation: Money = Decimal(0)
     payment_status: Literal["Unpaid", "Partially paid", "Paid"]
@@ -370,6 +374,7 @@ class Summary(Model):
     expenses: Decimal
     revenue_received: Decimal
     project_contribution: Decimal
+    transaction_processing_fees: Decimal = Decimal(0)
     reimbursements_owed: Decimal
     asset_value: Decimal
     asset_count: int

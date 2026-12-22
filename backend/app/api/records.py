@@ -1,13 +1,16 @@
 """Shared business records, administrator approvals and contribution totals."""
 
 import base64
+import sqlite3
 from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 
 from app.core.database import connect
 from app.core.security import current_user
 from app.models.schemas import (
+    AssetEntry,
     Entry,
     ExpenseEntry,
     Kind,
@@ -15,13 +18,49 @@ from app.models.schemas import (
     Record,
     RecordCreate,
     RecordUpdate,
+    RevenueEntry,
     Summary,
     User,
 )
+from app.models.transactions import Transaction
 from app.services.dropdowns import read_dropdown_values, save_record_dropdowns
 from app.services.operations import audit, read_record, summarize
+from app.services.transactions import list_transactions
 
 router = APIRouter(prefix="/api", tags=["Operations"])
+
+
+def resolve_receipts(records: list[Record], transactions: list[Transaction]) -> list[Record]:
+    """Calculate transaction-backed receipts from current linked payments."""
+    totals: dict[int, Decimal] = {}
+    for payment in transactions:
+        if payment.project_revenue_id is not None:
+            totals[payment.project_revenue_id] = (
+                totals.get(payment.project_revenue_id, Decimal(0)) + payment.net_sales
+            )
+    for record in records:
+        if (
+            isinstance(record.data, RevenueEntry)
+            and record.data.receipt_mode == "Transaction-backed"
+        ):
+            record.data.amount_received = totals.get(record.id, Decimal(0))
+            record.data.payment_status = (
+                "Paid"
+                if record.data.amount_received >= record.data.contract_value
+                else "Partially paid"
+                if record.data.amount_received
+                else "Unpaid"
+            )
+    return records
+
+
+def validate_event(db: sqlite3.Connection, event_id: int | None) -> None:
+    """Check an optional record association."""
+    if (
+        event_id is not None
+        and not db.execute("SELECT 1 FROM events WHERE id = ?", (event_id,)).fetchone()
+    ):
+        raise HTTPException(422, "Selected event does not exist.")
 
 
 @router.get("/records")
@@ -34,7 +73,10 @@ def list_records(kind: Kind | None = None, user: User = Depends(current_user)) -
             "SELECT * FROM record_details WHERE (? IS NULL OR kind = ?) ORDER BY id DESC",
             (kind, kind),
         )
-        return [read_record(row, dropdown_values.get(row["id"])) for row in rows]
+        return resolve_receipts(
+            [read_record(row, dropdown_values.get(row["id"])) for row in rows],
+            list_transactions(db),
+        )
 
 
 @router.get("/records/{record_id}/receipt", response_class=Response)
@@ -76,13 +118,18 @@ def create_record(
                     422,
                     "The selected payment method is inactive. Choose an active method or leave it unassigned.",
                 )
+        event_id = None if isinstance(data, AssetEntry) else data.event_id
+        validate_event(db, event_id)
+        if isinstance(data, RevenueEntry) and data.receipt_mode != "Manual":
+            raise HTTPException(422, "Create a manual project before converting its receipts.")
         cursor = db.execute(
-            "INSERT INTO records(kind, payload, created_by, updated_by) VALUES (?, ?, ?, ?)",
+            "INSERT INTO records(kind, payload, created_by, updated_by, event_id) VALUES (?, ?, ?, ?, ?)",
             (
                 data.kind,
                 data.model_dump_json(),
                 user.id,
                 user.id,
+                event_id,
             ),
         )
         assert cursor.lastrowid is not None
@@ -153,6 +200,14 @@ def update_record(
                     raise HTTPException(
                         403, "An administrator must change an approved, paid or rejected expense."
                     )
+        event_id = None if isinstance(data, AssetEntry) else data.event_id
+        validate_event(db, event_id)
+        if isinstance(data, RevenueEntry) and isinstance(old.data, RevenueEntry):
+            if data.receipt_mode != old.data.receipt_mode:
+                raise HTTPException(422, "Use the confirmed receipt conversion workflow.")
+            if data.receipt_mode == "Transaction-backed":
+                data.amount_received = old.data.amount_received
+                data.payment_status = old.data.payment_status
         save_record_dropdowns(
             db, record_id, data, payload.dropdown_values, payload.dropdown_revision, user, old
         )
@@ -165,15 +220,22 @@ def update_record(
             else:
                 db.execute("DELETE FROM receipts WHERE record_id = ?", (record_id,))
         db.execute(
-            "UPDATE records SET payload = ?, updated_by = ?, revision = revision + 1, "
+            "UPDATE records SET payload = ?, event_id = ?, updated_by = ?, revision = revision + 1, "
             "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
-            (data.model_dump_json(), user.id, record_id),
+            (data.model_dump_json(), event_id, user.id, record_id),
         )
         audit(db, user, f"{data.kind.title()} record updated", f"Record #{record_id}")
-        return read_record(
-            db.execute("SELECT * FROM record_details WHERE id = ?", (record_id,)).fetchone(),
-            read_dropdown_values(db, record_id).get(record_id),
-        )
+        return resolve_receipts(
+            [
+                read_record(
+                    db.execute(
+                        "SELECT * FROM record_details WHERE id = ?", (record_id,)
+                    ).fetchone(),
+                    read_dropdown_values(db, record_id).get(record_id),
+                )
+            ],
+            list_transactions(db),
+        )[0]
 
 
 @router.delete("/records/{record_id}")
@@ -197,6 +259,10 @@ def delete_record(
             raise HTTPException(
                 403, "An administrator must delete an approved, paid or rejected expense."
             )
+        if db.execute(
+            "SELECT 1 FROM transactions WHERE project_revenue_id = ?", (record_id,)
+        ).fetchone():
+            raise HTTPException(409, "Project has linked payments.")
         db.execute("DELETE FROM records WHERE id = ?", (record_id,))
         audit(db, user, f"{old.data.kind.title()} record deleted", f"Record #{record_id}")
     return Message(message="Record deleted.")
@@ -210,5 +276,9 @@ def summary(
     if start and end and start > end:
         raise HTTPException(422, "The start date must be before the end date.")
     with connect() as db:
-        records = [read_record(row) for row in db.execute("SELECT * FROM records")]
-    return summarize(records, start, end)
+        db.execute("BEGIN")
+        transactions = list_transactions(db)
+        records = resolve_receipts(
+            [read_record(row) for row in db.execute("SELECT * FROM records")], transactions
+        )
+    return summarize(records, start, end, transactions)

@@ -20,6 +20,7 @@ export interface PaymentMethod extends PaymentMethodInput {
   updated_at: string;
 }
 interface DatedEntry {
+  event_id?: number | null;
   date: string;
   notes: string;
 }
@@ -62,6 +63,7 @@ export interface RevenueEntry extends DatedEntry {
   delivered_by: string;
   contract_value: Money;
   amount_received: Money;
+  receipt_mode?: "Manual" | "Transaction-backed";
   direct_expenses: Money;
   member_compensation: Money;
   payment_status: "Unpaid" | "Partially paid" | "Paid";
@@ -161,6 +163,7 @@ export interface Summary {
   expenses: Money;
   revenue_received: Money;
   project_contribution: Money;
+  transaction_processing_fees?: Money;
   reimbursements_owed: Money;
   asset_value: Money;
   asset_count: number;

@@ -64,6 +64,8 @@ export function WorkspaceLayout({
     { to: "/time", label: "Time tracker", icon: IconClock },
     { to: "/expenses", label: "Expenses", icon: IconReceipt },
     { to: "/revenue", label: "Revenue", icon: IconTrendingUp },
+    { to: "/events", label: "Events", icon: IconClock },
+    { to: "/transactions", label: "Transactions", icon: IconReceipt },
     { to: "/assets", label: "Asset register", icon: IconCube },
   ];
   const active =

@@ -1,3 +1,5 @@
+import { useEvents } from "../hooks/useTransactions";
+import { ProjectReceiptConversion } from "./ProjectReceiptConversion";
 import { useState } from "react";
 import { useNetwork } from "@mantine/hooks";
 import { useMobile } from "../hooks/useMobile";
@@ -40,6 +42,7 @@ export function RecordEditor({
   user: User;
   onClose: () => void;
 }) {
+  const events = useEvents();
   const editor = useRecordEditor(state, user, onClose);
   const { draft, protectedExpense, receipt } = editor;
   const phone = useMobile();
@@ -176,6 +179,26 @@ export function RecordEditor({
                     stored={stored}
                   />
                 ) : null}
+                {draft.kind !== "asset" && (
+                  <Select
+                    label="Business event"
+                    clearable
+                    searchable
+                    data={(events.data ?? []).map((event) => ({
+                      value: String(event.id),
+                      label: event.name + " · " + event.start_date,
+                    }))}
+                    value={
+                      draft.event_id == null ? null : String(draft.event_id)
+                    }
+                    onChange={(value) =>
+                      editor.setField("event_id", value ?? "")
+                    }
+                    disabled={
+                      protectedExpense || review || editor.save.isPending
+                    }
+                  />
+                )}
                 {(!compact || editor.customFields.length > 0) && (
                   <Grid gutter="md">
                     {!compact &&
@@ -191,7 +214,14 @@ export function RecordEditor({
                         const shared = {
                           label: configured?.assignment.label ?? field.label,
                           required: field.required,
-                          disabled: protectedExpense || editor.save.isPending,
+                          disabled:
+                            protectedExpense ||
+                            editor.save.isPending ||
+                            (draft.kind === "revenue" &&
+                              draft.receipt_mode === "Transaction-backed" &&
+                              ["amount_received", "payment_status"].includes(
+                                field.key,
+                              )),
                           description: field.hint,
                           value,
                           onChange: (next: string) =>
@@ -409,6 +439,14 @@ export function RecordEditor({
                     </Group>
                   </Paper>
                 )}
+                {draft.kind === "revenue" &&
+                  state.record?.data.kind === "revenue" && (
+                    <ProjectReceiptConversion
+                      record={state.record}
+                      disabled={editor.dirty || !online}
+                      onClose={onClose}
+                    />
+                  )}
                 {draft.kind === "revenue" && (
                   <Paper bg="forest.0" p="md" radius="md">
                     <Group justify="space-between">

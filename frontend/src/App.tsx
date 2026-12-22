@@ -12,6 +12,9 @@ import { RecordEditor } from "./components/RecordEditor";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { RecordsPage } from "./pages/RecordsPage";
+import { EventsPage } from "./pages/EventsPage";
+import { TransactionsPage } from "./pages/TransactionsPage";
+import { RevenuePage } from "./pages/RevenuePage";
 import { AdminPage } from "./pages/AdminPage";
 import type { BusinessRecord, EditorState, Kind, User } from "./hooks/types";
 
@@ -163,15 +166,10 @@ function Workspace({
           />
           <Route
             path="/revenue"
-            element={
-              <RecordsPage
-                key="revenue"
-                kind="revenue"
-                onAdd={onAdd}
-                onSelect={onSelect}
-              />
-            }
+            element={<RevenuePage onAdd={onAdd} onSelect={onSelect} />}
           />
+          <Route path="/events" element={<EventsPage onSelect={onSelect} />} />
+          <Route path="/transactions" element={<TransactionsPage />} />
           <Route
             path="/assets"
             element={

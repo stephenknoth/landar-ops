@@ -446,7 +446,17 @@ export function useRecordEditor(
           reimbursement_status: "Not applicable",
         };
       }
-      return { ...previous, [key]: key === "quantity" ? Number(value) : value };
+      return {
+        ...previous,
+        [key]:
+          key === "event_id"
+            ? value
+              ? Number(value)
+              : null
+            : key === "quantity"
+              ? Number(value)
+              : value,
+      };
     });
     save.reset();
   };
