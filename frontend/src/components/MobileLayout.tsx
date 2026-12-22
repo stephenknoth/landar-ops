@@ -33,6 +33,8 @@ const routes = [
   { to: "/time", label: "Time", icon: IconClockHour4 },
   { to: "/expenses", label: "Expenses", icon: IconReceipt },
   { to: "/revenue", label: "Revenue", icon: IconTrendingUp },
+  { to: "/events", label: "Events", icon: IconClockHour4 },
+  { to: "/transactions", label: "Transactions", icon: IconReceipt },
   { to: "/assets", label: "Assets", icon: IconCube },
   { to: "/admin", label: "Administration", icon: IconShieldCheck },
 ];

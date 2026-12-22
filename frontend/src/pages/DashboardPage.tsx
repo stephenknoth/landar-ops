@@ -214,7 +214,7 @@ export function DashboardPage({
             <StatCard
               label="Revenue received"
               value={money(summary.revenue_received)}
-              detail={`${money(summary.project_contribution)} project contribution`}
+              detail={`${money(summary.project_contribution)} project contribution · ${money(summary.transaction_processing_fees ?? 0)} processing fees`}
               icon={IconTrendingUp}
             />
             <StatCard

@@ -1193,3 +1193,165 @@ def test_members_cannot_manage_lists_or_edit_custom_values_on_approved_expenses(
         ).status_code
         == 403
     )
+
+
+def test_transaction_import_and_project_receipts(admin: TestClient) -> None:
+    """Review, atomically import, deduplicate and convert receipts without double counting."""
+    import csv
+    import io
+
+    stream = io.StringIO()
+    source_row = {
+        "Date": "2026-12-17",
+        "Time": "14:23:44",
+        "Time Zone": "Pacific Time (US & Canada)",
+        "Event Type": "Payment",
+        "Transaction Status": "Complete",
+        "Channel": "",
+        "Source": "Point of Sale",
+        "Payment ID": "payment-1",
+        "Transaction ID": "transaction-1",
+        "Description": "Coffee",
+        "Location": "Pop-up",
+        "Deposit ID": "deposit-1",
+        "Deposit Date": "2026-12-17",
+        "Deposit Details": "",
+        "Card Entry Methods": "Tapped",
+        "Gross Sales": "$10",
+        "Discounts": "-$2",
+        "Net Sales": "$8",
+        "Tax": "$0",
+        "Tip": "$1",
+        "Total Collected": "$9",
+        "Fees": "-$0.50",
+        "Net Total": "$8.50",
+        "Partial Refunds": "$0",
+        "Card": "$9",
+        "Cash": "$0",
+        "Square Gift Card": "$0",
+        "Other Tender": "$0",
+        "Cash App": "$0",
+        "Service Charges": "$0",
+        "Gift Card Sales": "$0",
+        "Third Party Fees": "$0",
+        "International Fee": "$0",
+    }
+    writer = csv.DictWriter(stream, fieldnames=list(source_row))
+    writer.writeheader()
+    writer.writerow(source_row)
+    writer.writerow({**source_row, "Payment ID": "payment-2", "Transaction ID": "transaction-2"})
+    request = {"filename": "square.csv", "csv_text": stream.getvalue()}
+    preview = admin.post("/api/transaction-imports/preview", json=request)
+    assert preview.status_code == 200
+    assert not preview.json()["issues"]
+    invalid = admin.post(
+        "/api/transaction-imports/preview",
+        json={**request, "csv_text": request["csv_text"].replace("Complete", "Refunded")},
+    ).json()
+    assert not invalid["rows"]
+    assert len(invalid["issues"]) == 2
+    assert Decimal(preview.json()["totals"]["net_sales"]) == 16
+    event = {"name": "Pop-up", "start_date": "2026-12-17", "end_date": "2026-12-17"}
+    payload = {
+        **request,
+        "selections": [{"row": 2, "new_event_key": "day"}, {"row": 3, "event_id": 999}],
+        "new_events": {"day": event},
+    }
+    failed = admin.post("/api/transaction-imports/confirm", json=payload)
+    assert failed.status_code == 422
+    assert admin.get("/api/events").json() == []
+    assert admin.get("/api/transactions").json() == []
+    assert admin.get("/api/transaction-imports").json() == []
+    payload["selections"] = [{"row": 2, "new_event_key": "day"}, {"row": 3, "new_event_key": "day"}]
+    imported = admin.post("/api/transaction-imports/confirm", json=payload)
+    assert imported.status_code == 201, imported.text
+    assert imported.json()["inserted"] == 2
+    assert admin.post("/api/transaction-imports/confirm", json=payload).json()["inserted"] == 0
+    events = admin.get("/api/events").json()
+    assert len(events) == 1
+    event_id = events[0]["id"]
+    payments = admin.get("/api/transactions").json()
+    assert all(payment["event_id"] == event_id for payment in payments)
+    assert admin.delete(f"/api/events/{event_id}?revision=1").status_code == 409
+    summary = Summary.model_validate(admin.get("/api/summary").json())
+    assert summary.revenue_received == 16
+    assert summary.transaction_processing_fees == 1
+    assert Decimal(admin.get("/api/summary?end=2026-12-16").json()["revenue_received"]) == 0
+    # A source change must be explicitly reviewed at the latest transaction revision.
+    changed_csv = request["csv_text"].replace("Coffee", "Coffee beans")
+    changed = admin.post(
+        "/api/transaction-imports/preview", json={**request, "csv_text": changed_csv}
+    ).json()
+    assert all(row["state"] == "changed" for row in changed["rows"])
+    assert (
+        admin.post(
+            "/api/transaction-imports/confirm", json={**payload, "csv_text": changed_csv}
+        ).status_code
+        == 409
+    )
+    first = changed["rows"][0]
+    updated = admin.post(
+        "/api/transaction-imports/confirm",
+        json={
+            **request,
+            "csv_text": changed_csv,
+            "selections": [
+                {
+                    "row": first["row"],
+                    "expected_revision": first["previous"]["revision"],
+                    "confirm_update": True,
+                    "event_id": event_id,
+                }
+            ],
+        },
+    )
+    assert updated.status_code == 201
+    assert updated.json()["updated"] == 1
+    # Manually entered cash sale, associated with the same event.
+    manual = admin.post(
+        "/api/transactions",
+        json={
+            "timestamp": "2026-12-17T16:00:00-08:00",
+            "business_date": "2026-12-17",
+            "channel": "In person",
+            "payment_methods": ["Cash"],
+            "gross_sales": "4",
+            "net_sales": "4",
+            "total_collected": "4",
+            "net_proceeds": "4",
+            "event_id": event_id,
+        },
+    )
+    assert manual.status_code == 201
+    assert Decimal(admin.get("/api/summary").json()["revenue_received"]) == 20
+    project = admin.post(
+        "/api/records",
+        json={
+            "kind": "revenue",
+            "date": "2026-12-01",
+            "revenue_stream": "Corporate Events",
+            "client": "Client",
+            "generated_by": "Annalou",
+            "delivered_by": "Annalou",
+            "contract_value": "100",
+            "amount_received": "10",
+            "payment_status": "Partially paid",
+            "event_id": event_id,
+        },
+    )
+    assert project.status_code == 201, project.text
+    record = project.json()
+    payment = manual.json()
+    conversion = {
+        "revision": record["revision"],
+        "payments": {str(payment["id"]): payment["revision"]},
+        "confirmed": False,
+    }
+    url = f"/api/records/{record['id']}/convert-receipts"
+    assert admin.post(url, json=conversion).status_code == 422
+    assert admin.post(url, json={**conversion, "confirmed": True}).status_code == 200
+    assert Decimal(admin.get("/api/summary").json()["revenue_received"]) == 20
+    project_record = next(r for r in admin.get("/api/records").json() if r["id"] == record["id"])
+    assert project_record["data"]["receipt_mode"] == "Transaction-backed"
+    assert Decimal(project_record["data"]["amount_received"]) == 4
+    assert project_record["data"]["payment_status"] == "Partially paid"

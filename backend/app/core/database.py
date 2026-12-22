@@ -112,9 +112,45 @@ def initialize() -> None:
                     REFERENCES dropdown_options(id, dropdown_list_id)
             );
             CREATE INDEX IF NOT EXISTS record_dropdown_options ON record_dropdown_values(option_id);
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY, payload TEXT NOT NULL,
+                created_by INTEGER NOT NULL REFERENCES users(id),
+                updated_by INTEGER NOT NULL REFERENCES users(id),
+                revision INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+            );
+            CREATE TABLE IF NOT EXISTS transaction_sources (
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE
+            );
+            INSERT OR IGNORE INTO transaction_sources VALUES (1, 'Square POS'), (2, 'Manual');
+            CREATE TABLE IF NOT EXISTS transaction_imports (
+                id INTEGER PRIMARY KEY, filename TEXT NOT NULL,
+                source_id INTEGER NOT NULL REFERENCES transaction_sources(id),
+                created_by INTEGER NOT NULL REFERENCES users(id),
+                created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                inserted INTEGER NOT NULL, updated INTEGER NOT NULL, skipped INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY, source_id INTEGER NOT NULL REFERENCES transaction_sources(id),
+                external_id TEXT, payload TEXT NOT NULL,
+                event_id INTEGER REFERENCES events(id),
+                project_revenue_id INTEGER REFERENCES records(id),
+                import_id INTEGER REFERENCES transaction_imports(id),
+                created_by INTEGER NOT NULL REFERENCES users(id),
+                updated_by INTEGER NOT NULL REFERENCES users(id),
+                revision INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                UNIQUE(source_id, external_id)
+            );
+            CREATE TABLE IF NOT EXISTS square_transaction_details (
+                transaction_id INTEGER PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE,
+                payload TEXT NOT NULL
+            );
             INSERT OR IGNORE INTO metadata(key, value) VALUES ('dropdown_revision', '0');
         """)
         db.execute("BEGIN IMMEDIATE")
+        if "event_id" not in {row["name"] for row in db.execute("PRAGMA table_info(records)")}:
+            db.execute("ALTER TABLE records ADD COLUMN event_id INTEGER REFERENCES events(id)")
         import_workbook_dropdowns(db)
         if not db.execute("SELECT 1 FROM metadata WHERE key = 'workbook_import'").fetchone():
             for partner, category in [
