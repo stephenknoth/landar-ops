@@ -12,7 +12,7 @@ RUN_DIR ?= $(CURDIR)/.run
 export UV NPM HOST PORT RUN_DIR
 export PROJECT_DIR := $(CURDIR)
 
-.PHONY: help install build start stop restart status logs check
+.PHONY: help install build start stop restart status logs check check-frontend check-backend
 
 # Verify both process identity and process group before trusting a saved PID.
 # Stale PID files must never cause an unrelated process to be stopped.
@@ -41,13 +41,15 @@ help:
 	  '  make status     Show whether the application is running' \
 	  '  make logs       Follow application logs (Ctrl+C to leave)' \
 	  '  make build      Build the frontend without starting' \
-	  '  make check      Run lint, type checks, and tests' \
+	  '  make check      Run backend and frontend validation' \
+	  '  make check-backend   Check formatting, lint, types, tests, and shell syntax' \
+	  '  make check-frontend Check lint, types, tests, and production build' \
 	  '' \
 	  'Overrides: make start HOST=127.0.0.1 PORT=9000'
 
 install:
 	@cd "$$PROJECT_DIR/backend"
-	"$$UV" sync
+	"$$UV" sync --locked
 	cd "$$PROJECT_DIR/frontend"
 	"$$NPM" ci
 
@@ -152,26 +154,18 @@ logs:
 
 check-frontend:
 	@cd "$$PROJECT_DIR/frontend"
-	"$$NPM" run lint -- --fix
+	"$$NPM" run lint
 	"$$NPM" run type-check
 	"$$NPM" test -- --reporter=dot
+	"$$NPM" run build
 
 check-backend:
 	@cd "$$PROJECT_DIR/backend"
-	"$$UV" run ruff check . --fix
-	"$$UV" run mypy .
-	"$$UV" run pytest
+	"$$UV" run --locked ruff format --check .
+	"$$UV" run --locked ruff check .
+	"$$UV" run --locked mypy .
+	"$$UV" run --locked pytest -q
 	cd "$$PROJECT_DIR"
 	for script in deploy/*.sh; do bash -n "$$script"; done
 
-check:
-	@cd "$$PROJECT_DIR/frontend"
-	"$$NPM" run lint -- --fix
-	"$$NPM" run type-check
-	"$$NPM" test -- --reporter=dot
-	@cd "$$PROJECT_DIR/backend"
-	"$$UV" run rtk ruff check . --fix
-	"$$UV" run rtk mypy .
-	"$$UV" run rtk pytest
-	cd "$$PROJECT_DIR"
-	for script in deploy/*.sh; do bash -n "$$script"; done
+check: check-frontend check-backend
