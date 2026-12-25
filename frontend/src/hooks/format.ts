@@ -61,7 +61,7 @@ export function recordValue(record: BusinessRecord): string {
 export function exportCsv(
   records: BusinessRecord[],
   filename: string,
-  paymentMethods: PaymentMethod[] = [],
+  paymentMethods: PaymentMethod[],
   dropdowns?: DropdownCatalog,
 ): void {
   if (!records.length) return;

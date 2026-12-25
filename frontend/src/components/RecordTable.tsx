@@ -27,13 +27,13 @@ export function RecordTable({
   records,
   onSelect,
   kind,
-  paymentMethods = [],
+  paymentMethods,
   dropdowns,
 }: {
   records: BusinessRecord[];
   onSelect: (record: BusinessRecord) => void;
   kind?: Kind;
-  paymentMethods?: PaymentMethod[];
+  paymentMethods: PaymentMethod[];
   dropdowns?: DropdownCatalog;
 }) {
   return (
