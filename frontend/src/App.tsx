@@ -1,10 +1,11 @@
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DeviceDrafts } from "./components/DeviceDrafts";
 import { OfflinePage } from "./pages/OfflinePage";
 import { useNetwork } from "@mantine/hooks";
 import { useState, useEffect } from "react";
 import { Alert, Button, Center, Loader, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./hooks/useAuth";
 import { WorkspaceLayout } from "./components/WorkspaceLayout";
 import { RecordEditor } from "./components/RecordEditor";
@@ -114,6 +115,7 @@ function Workspace({
   retry: () => void;
   logout: ReturnType<typeof useAuth>["logout"];
 }) {
+  const { pathname } = useLocation();
   const [editor, setEditor] = useState<EditorState | null>(null);
   const onAdd = (kind: Kind) => setEditor({ kind });
   const onSelect = (record: BusinessRecord) =>
@@ -144,72 +146,79 @@ function Workspace({
           userId={user.id}
           onOpen={(local) => setEditor({ kind: local.data.kind, local })}
         />
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <DashboardPage user={user} onAdd={onAdd} onSelect={onSelect} />
-            }
-          />
-          <Route
-            path="/time"
-            element={
-              <RecordsPage
-                key="time"
-                kind="time"
-                onAdd={onAdd}
-                onSelect={onSelect}
-              />
-            }
-          />
-          <Route
-            path="/expenses"
-            element={
-              <RecordsPage
-                key="expense"
-                kind="expense"
-                onAdd={onAdd}
-                onSelect={onSelect}
-              />
-            }
-          />
-          <Route
-            path="/revenue"
-            element={<RevenuePage onAdd={onAdd} onSelect={onSelect} />}
-          />
-          <Route path="/events" element={<EventsPage onSelect={onSelect} />} />
-          <Route path="/transactions" element={<TransactionsPage />} />
-          <Route
-            path="/assets"
-            element={
-              <RecordsPage
-                key="asset"
-                kind="asset"
-                onAdd={onAdd}
-                onSelect={onSelect}
-              />
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              user.role === "admin" ? (
-                <AdminPage user={user} />
-              ) : (
-                <Navigate to="/" replace />
-              )
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <ErrorBoundary key={pathname}>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <DashboardPage user={user} onAdd={onAdd} onSelect={onSelect} />
+              }
+            />
+            <Route
+              path="/time"
+              element={
+                <RecordsPage
+                  key="time"
+                  kind="time"
+                  onAdd={onAdd}
+                  onSelect={onSelect}
+                />
+              }
+            />
+            <Route
+              path="/expenses"
+              element={
+                <RecordsPage
+                  key="expense"
+                  kind="expense"
+                  onAdd={onAdd}
+                  onSelect={onSelect}
+                />
+              }
+            />
+            <Route
+              path="/revenue"
+              element={<RevenuePage onAdd={onAdd} onSelect={onSelect} />}
+            />
+            <Route
+              path="/events"
+              element={<EventsPage onSelect={onSelect} />}
+            />
+            <Route path="/transactions" element={<TransactionsPage />} />
+            <Route
+              path="/assets"
+              element={
+                <RecordsPage
+                  key="asset"
+                  kind="asset"
+                  onAdd={onAdd}
+                  onSelect={onSelect}
+                />
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                user.role === "admin" ? (
+                  <AdminPage user={user} />
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ErrorBoundary>
       </WorkspaceLayout>
       {editor && (
-        <RecordEditor
-          key={`${editor.kind}-${editor.record?.id ?? "new"}`}
-          state={editor}
-          user={user}
-          onClose={() => setEditor(null)}
-        />
+        <ErrorBoundary onClose={() => setEditor(null)}>
+          <RecordEditor
+            key={`${editor.kind}-${editor.record?.id ?? "new"}`}
+            state={editor}
+            user={user}
+            onClose={() => setEditor(null)}
+          />
+        </ErrorBoundary>
       )}
     </>
   );

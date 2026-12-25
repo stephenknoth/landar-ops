@@ -1,9 +1,11 @@
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { QuerySection } from "../components/QuerySection";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Button,
   Group,
   Paper,
+  Pagination,
   Select,
   SimpleGrid,
   Stack,
@@ -65,23 +67,46 @@ export function TransactionsPage({
     event: "",
     stream: "",
   });
-  const all = transactions.data ?? [];
-  const rows = all.filter(
-    (t) =>
-      (eventId === undefined || t.event_id === eventId) &&
-      (!filters.from || t.business_date >= filters.from) &&
-      (!filters.to || t.business_date <= filters.to) &&
-      (!filters.source || String(t.source_id) === filters.source) &&
-      (!filters.channel || t.channel === filters.channel) &&
-      (!filters.method || t.payment_methods.includes(filters.method)) &&
-      (!filters.event ||
-        (filters.event === "none"
-          ? t.event_id === null
-          : String(t.event_id) === filters.event)) &&
-      (!filters.stream || t.revenue_stream === filters.stream),
+  const [page, setPage] = useState(1);
+  const all = useMemo(() => transactions.data ?? [], [transactions.data]);
+  const rows = useMemo(
+    () =>
+      all.filter(
+        (t) =>
+          (eventId === undefined || t.event_id === eventId) &&
+          (!filters.from || t.business_date >= filters.from) &&
+          (!filters.to || t.business_date <= filters.to) &&
+          (!filters.source || String(t.source_id) === filters.source) &&
+          (!filters.channel || t.channel === filters.channel) &&
+          (!filters.method || t.payment_methods.includes(filters.method)) &&
+          (!filters.event ||
+            (filters.event === "none"
+              ? t.event_id === null
+              : String(t.event_id) === filters.event)) &&
+          (!filters.stream || t.revenue_stream === filters.stream),
+      ),
+    [all, eventId, filters],
   );
-  const change = (key: keyof typeof filters, value: string | null) =>
+  const sorted = useMemo(
+    () => rows.slice().sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
+    [rows],
+  );
+  const totalPages = Math.max(1, Math.ceil(rows.length / 25));
+  const currentPage = Math.min(page, totalPages);
+  if (page !== currentPage) setPage(currentPage);
+  const visible = sorted.slice((currentPage - 1) * 25, currentPage * 25);
+  const sourceNames = useMemo(
+    () => new Map(sources.data?.map((source) => [source.id, source.name])),
+    [sources.data],
+  );
+  const eventNames = useMemo(
+    () => new Map(events.data?.map((event) => [event.id, event.name])),
+    [events.data],
+  );
+  const change = (key: keyof typeof filters, value: string | null) => {
     setFilters((old) => ({ ...old, [key]: value ?? "" }));
+    setPage(1);
+  };
   const exportCsv = () => {
     const columns = [
       "id",
@@ -230,39 +255,39 @@ export function TransactionsPage({
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {rows
-                      .slice()
-                      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
-                      .map((t) => (
-                        <Table.Tr key={t.id}>
-                          <Table.Td>{t.business_date}</Table.Td>
-                          <Table.Td>
-                            <Button
-                              variant="subtle"
-                              size="compact-sm"
-                              onClick={() => setEditor(t)}
-                            >
-                              {t.description || "Payment"}
-                            </Button>
-                          </Table.Td>
-                          <Table.Td>
-                            {
-                              sources.data?.find((s) => s.id === t.source_id)
-                                ?.name
-                            }
-                          </Table.Td>
-                          <Table.Td>
-                            {events.data?.find((e) => e.id === t.event_id)
-                              ?.name || "—"}
-                          </Table.Td>
-                          <Table.Td>{money(t.net_sales)}</Table.Td>
-                          <Table.Td>{money(t.processing_fees)}</Table.Td>
-                          <Table.Td>{money(t.total_collected)}</Table.Td>
-                        </Table.Tr>
-                      ))}
+                    {visible.map((t) => (
+                      <Table.Tr key={t.id}>
+                        <Table.Td>{t.business_date}</Table.Td>
+                        <Table.Td>
+                          <Button
+                            variant="subtle"
+                            size="compact-sm"
+                            onClick={() => setEditor(t)}
+                          >
+                            {t.description || "Payment"}
+                          </Button>
+                        </Table.Td>
+                        <Table.Td>{sourceNames.get(t.source_id)}</Table.Td>
+                        <Table.Td>
+                          {(t.event_id !== null &&
+                            eventNames.get(t.event_id)) ||
+                            "—"}
+                        </Table.Td>
+                        <Table.Td>{money(t.net_sales)}</Table.Td>
+                        <Table.Td>{money(t.processing_fees)}</Table.Td>
+                        <Table.Td>{money(t.total_collected)}</Table.Td>
+                      </Table.Tr>
+                    ))}
                   </Table.Tbody>
                 </Table>
               </Table.ScrollContainer>
+              {totalPages > 1 && (
+                <Pagination
+                  total={totalPages}
+                  value={currentPage}
+                  onChange={setPage}
+                />
+              )}
               {!rows.length && (
                 <Text c="dimmed">No matching transactions.</Text>
               )}
@@ -288,13 +313,19 @@ export function TransactionsPage({
         </Tabs.Panel>
       </Tabs>
       {editor && (
-        <TransactionEditor
-          eventId={eventId}
-          transaction={editor === "new" ? undefined : editor}
-          onClose={() => setEditor(null)}
-        />
+        <ErrorBoundary onClose={() => setEditor(null)}>
+          <TransactionEditor
+            eventId={eventId}
+            transaction={editor === "new" ? undefined : editor}
+            onClose={() => setEditor(null)}
+          />
+        </ErrorBoundary>
       )}
-      {importing && <TransactionImport onClose={() => setImporting(false)} />}
+      {importing && (
+        <ErrorBoundary onClose={() => setImporting(false)}>
+          <TransactionImport onClose={() => setImporting(false)} />
+        </ErrorBoundary>
+      )}
     </Stack>
   );
 }

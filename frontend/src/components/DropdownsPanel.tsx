@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "./ErrorBoundary";
 import {
   Alert,
   Badge,
@@ -139,10 +140,12 @@ export function DropdownsPanel() {
         )}
       </Paper>
       {state.editor && (
-        <DropdownEditor
-          dropdown={state.editor.dropdown}
-          onClose={() => state.setEditor(null)}
-        />
+        <ErrorBoundary onClose={() => state.setEditor(null)}>
+          <DropdownEditor
+            dropdown={state.editor.dropdown}
+            onClose={() => state.setEditor(null)}
+          />
+        </ErrorBoundary>
       )}
     </>
   );

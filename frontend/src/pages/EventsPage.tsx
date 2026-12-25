@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { QuerySection } from "../components/QuerySection";
 import { useState } from "react";
 import {
@@ -22,7 +23,7 @@ import {
   sumMoney,
 } from "../hooks/useTransactions";
 import type { BusinessEvent, EventInput } from "../hooks/useTransactions";
-import { useWorkspace } from "../hooks/useWorkspace";
+import { useRecords } from "../hooks/useRecords";
 import { localDate, money } from "../hooks/format";
 import { TransactionsPage } from "./TransactionsPage";
 import type { BusinessRecord } from "../hooks/types";
@@ -154,7 +155,7 @@ export function EventsPage({
 }) {
   const events = useEvents();
   const transactions = useTransactions();
-  const { records } = useWorkspace();
+  const records = useRecords();
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -338,10 +339,12 @@ export function EventsPage({
         </>
       )}
       {editor && (
-        <EventEditor
-          event={editor === "new" ? undefined : editor}
-          onClose={() => setEditor(null)}
-        />
+        <ErrorBoundary onClose={() => setEditor(null)}>
+          <EventEditor
+            event={editor === "new" ? undefined : editor}
+            onClose={() => setEditor(null)}
+          />
+        </ErrorBoundary>
       )}
     </Stack>
   );

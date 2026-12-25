@@ -75,6 +75,7 @@ Agents must respect this monorepo layout and place new files strictly inside the
 - **State Invalidation:** Following any successful mutation (POST, PUT, DELETE), proactively invalidate affected state caches or trigger explicit view refetches to prevent displaying stale UI data.
 
 ### 4. General
+- **File Editing:** Always invoke the built-in `apply_patch` tool directly for creating, updating, or deleting files. NEVER use `python3 -c`, `python3 - <<'PY'`, `sed`, `perl`, or shell heredocs to rewrite files, and never shell out to `apply_patch` inside a bash command. Keep patch hunks minimal and targeted.
 - Do NOT write excessive tests or tests that only validate static functionality.
 - Keep UI testing to the absolute bare minimum (important!)
 

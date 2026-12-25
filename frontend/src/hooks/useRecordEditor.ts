@@ -2,7 +2,10 @@ import { useState } from "react";
 import { useDeviceDrafts } from "./useDeviceDrafts";
 import { useReceipt } from "./useReceipt";
 import { localDate } from "./format";
-import { useWorkspace } from "./useWorkspace";
+import { useRecords } from "./useRecords";
+import { useRecordMutations } from "./useRecordMutations";
+import { usePaymentMethods } from "./usePaymentMethods";
+import { useDropdowns } from "./useDropdowns";
 import { assignedDropdowns } from "./dropdowns";
 import type { EditorState, Entry, Kind, User } from "./types";
 
@@ -259,7 +262,10 @@ export function useRecordEditor(
   user: User,
   onClose: () => void,
 ) {
-  const { save, remove, records, paymentMethods, dropdowns } = useWorkspace();
+  const { save, remove } = useRecordMutations();
+  const records = useRecords();
+  const paymentMethods = usePaymentMethods();
+  const dropdowns = useDropdowns();
   const receipt = useReceipt(state.local?.receipt);
   const device = useDeviceDrafts(user.id, false);
   const [draft, setDraft] = useState<Entry>(() => {

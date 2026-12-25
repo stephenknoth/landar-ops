@@ -4,10 +4,13 @@ import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useDeviceDrafts } from "./useDeviceDrafts";
-import { useWorkspace } from "./useWorkspace";
+import { useRecords } from "./useRecords";
+import { useSummary } from "./useSummary";
+import { useRecordMutations } from "./useRecordMutations";
 import { useRecordEditor } from "./useRecordEditor";
 import { useDashboard } from "./useDashboard";
 import { useRecordList } from "./useRecordList";
+import { useGlobalSearch } from "./useGlobalSearch";
 import { RecordEditor } from "../components/RecordEditor";
 import { exportCsv } from "./format";
 import type {
@@ -310,7 +313,10 @@ describe("shared record flows", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { wrapper, client } = testProvider();
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    const { result } = renderHook(() => useWorkspace(), { wrapper });
+    const { result } = renderHook(
+      () => ({ records: useRecords(), summary: useSummary(), ...useRecordMutations() }),
+      { wrapper },
+    );
     await waitFor(() => expect(result.current.records.isSuccess).toBe(true));
     expect(result.current.summary.data?.expenses).toBe("0");
     await act(async () => {
@@ -741,6 +747,88 @@ describe("administrator-defined dropdowns", () => {
       expect(legacy.result.current.dropdowns.isSuccess).toBe(true),
     );
     expect(legacy.result.current.customFields[0].required).toBe(false);
+    client.clear();
+  });
+
+  it("subscribes only to records for the focused records hook", async () => {
+    const fetchMock = vi.fn(async () => Response.json([]));
+    vi.stubGlobal("fetch", fetchMock);
+    const { wrapper, client } = testProvider();
+    const { result } = renderHook(() => useRecords(), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMock.mock.calls).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/records", expect.anything());
+    client.clear();
+  });
+
+  it("refreshes searchable values in record lists and global search when catalogs change", async () => {
+    const record = {
+      ...dropdownRecord,
+      data: { ...dropdownRecord.data, payment_method_id: 1 },
+    };
+    const method: PaymentMethod = {
+      id: 1,
+      name: "Original card",
+      default_paid_by: "",
+      payment_source: "Business",
+      active: true,
+      revision: 1,
+      updated_at: "2026-12-14T12:00:00Z",
+    };
+    const fetchMock = vi.fn(async (url: string) =>
+      Response.json(
+        url === "/api/dropdowns"
+          ? dropdownCatalog
+          : url === "/api/payment-methods"
+            ? [method]
+            : [record],
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { wrapper, client } = testProvider();
+    const { result } = renderHook(
+      () => ({
+        list: useRecordList("expense"),
+        global: useGlobalSearch(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(
+        result.current.list.paymentMethods.isSuccess &&
+          result.current.list.dropdowns.isSuccess &&
+          result.current.list.recordsQuery.isSuccess,
+      ).toBe(true),
+    );
+    expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual([
+      "/api/dropdowns",
+      "/api/payment-methods",
+      "/api/records",
+    ]);
+    act(() => {
+      result.current.list.setSearch("new card");
+      result.current.global.setQuery("new card");
+    });
+    expect(result.current.list.filtered).toEqual([]);
+    expect(result.current.global.matches).toEqual([]);
+    act(() =>
+      client.setQueryData(["payment-methods"], [{ ...method, name: "New card" }]),
+    );
+    await waitFor(() => {
+      expect(result.current.list.filtered).toEqual([record]);
+      expect(result.current.global.matches).toEqual([record]);
+    });
+    act(() => {
+      result.current.list.setSearch("renamed department");
+      result.current.global.setQuery("renamed department");
+    });
+    const renamed = structuredClone(dropdownCatalog);
+    renamed.lists[0].options[0].label = "Renamed department";
+    act(() => client.setQueryData(["dropdowns"], renamed));
+    await waitFor(() => {
+      expect(result.current.list.filtered).toEqual([record]);
+      expect(result.current.global.matches).toEqual([record]);
+    });
     client.clear();
   });
 

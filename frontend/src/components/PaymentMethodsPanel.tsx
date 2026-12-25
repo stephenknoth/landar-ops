@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "./ErrorBoundary";
 import {
   Alert,
   Badge,
@@ -106,10 +107,12 @@ export function PaymentMethodsPanel() {
         )}
       </Paper>
       {state.editor && (
-        <PaymentMethodEditor
-          method={state.editor.method}
-          onClose={() => state.setEditor(null)}
-        />
+        <ErrorBoundary onClose={() => state.setEditor(null)}>
+          <PaymentMethodEditor
+            method={state.editor.method}
+            onClose={() => state.setEditor(null)}
+          />
+        </ErrorBoundary>
       )}
     </>
   );

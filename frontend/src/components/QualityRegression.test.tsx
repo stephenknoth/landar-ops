@@ -14,6 +14,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../App";
+import { WorkspaceLayout } from "./WorkspaceLayout";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { TransactionsPage } from "../pages/TransactionsPage";
+import { financialKeys } from "../hooks/useTransactions";
 import { RevenuePage } from "../pages/RevenuePage";
 import { TransactionImport } from "./TransactionImport";
 import { useSalesMutation } from "../hooks/useTransactions";
@@ -23,7 +27,7 @@ const user = {
   id: 1,
   name: "Partner",
   email: "partner@example.com",
-  role: "admin",
+  role: "admin" as const,
   active: true,
 };
 const summary = {
@@ -335,3 +339,135 @@ it.each([
       });
   },
 );
+
+it("preserves routed content and global search across responsive changes", async () => {
+  const listeners = new Set<(event: { matches: boolean }) => void>();
+  let mobile = false;
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: query === "(max-width: 47.99em)" && mobile,
+      addEventListener: (
+        _: string,
+        listener: (event: { matches: boolean }) => void,
+      ) => {
+        if (query === "(max-width: 47.99em)") listeners.add(listener);
+      },
+      removeEventListener: (
+        _: string,
+        listener: (event: { matches: boolean }) => void,
+      ) => listeners.delete(listener),
+    })),
+  );
+  vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => response(url)),
+  );
+  render(
+    <WorkspaceLayout
+      user={user}
+      onAdd={vi.fn()}
+      onSelect={vi.fn()}
+      onLogout={vi.fn()}
+      loggingOut={false}
+    >
+      <input aria-label="Unsaved page input" />
+    </WorkspaceLayout>,
+    { wrapper: Wrapper },
+  );
+  const input = screen.getByLabelText("Unsaved page input");
+  fireEvent.change(input, { target: { value: "draft" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search workspace" }));
+  const search = await screen.findByRole("textbox", { name: /search/i });
+  fireEvent.change(search, { target: { value: "supplier" } });
+  for (const matches of [true, false]) {
+    mobile = matches;
+    act(() => listeners.forEach((listener) => listener({ matches })));
+    expect(screen.getByLabelText("Unsaved page input")).toBe(input);
+    expect((input as HTMLInputElement).value).toBe("draft");
+    expect(screen.getByRole("textbox", { name: /search/i })).toBe(search);
+    expect((search as HTMLInputElement).value).toBe("supplier");
+  }
+});
+
+it("isolates rendering errors and retries the failed content", () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  let broken = true;
+  function Content() {
+    if (broken) throw new Error("Render failure");
+    return <div>Recovered content</div>;
+  }
+  render(
+    <>
+      <div>Navigation</div>
+      <ErrorBoundary>
+        <Content />
+      </ErrorBoundary>
+    </>,
+    { wrapper: Wrapper },
+  );
+  expect(screen.getByText("Navigation")).toBeDefined();
+  expect(screen.getByText("Something went wrong")).toBeDefined();
+  broken = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(screen.getByText("Recovered content")).toBeDefined();
+});
+
+it("paginates the register while totals and export include every filtered transaction", async () => {
+  const rows = Array.from({ length: 30 }, (_, i) => ({
+    id: i + 1,
+    timestamp: `2026-12-${String(i + 1).padStart(2, "0")}T12:00:00Z`,
+    business_date: `2026-12-${String(i + 1).padStart(2, "0")}`,
+    description: `Payment ${i + 1}`,
+    channel: "Online",
+    payment_methods: ["Card"],
+    revenue_stream: "",
+    event_id: null,
+    source_id: 1,
+    ...Object.fromEntries(financialKeys.map((key) => [key, "1"])),
+  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      url === "/api/transactions" ? Response.json(rows) : response(url),
+    ),
+  );
+  render(<TransactionsPage />, { wrapper: Wrapper });
+  await screen.findByText("30 transactions");
+  expect(screen.getAllByRole("row")).toHaveLength(26);
+  expect(screen.getByRole("button", { name: "Payment 30" })).toBeDefined();
+  expect(screen.getAllByText("$30.00")).toHaveLength(financialKeys.length);
+  fireEvent.click(screen.getByRole("button", { name: "2" }));
+  expect(screen.getAllByRole("row")).toHaveLength(6);
+  let downloaded: Blob | undefined;
+  vi.stubGlobal("URL", {
+    createObjectURL: (blob: Blob) => {
+      downloaded = blob;
+      return "blob:test";
+    },
+    revokeObjectURL: vi.fn(),
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+    () => undefined,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "CSV export" }));
+  const csv = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsText(downloaded!);
+  });
+  expect(csv.split("\r\n")).toHaveLength(31);
+  act(() => client.setQueryData(["transactions"], rows.slice(0, 20)));
+  await screen.findByText("20 transactions");
+  expect(screen.getAllByRole("row")).toHaveLength(21);
+  act(() => client.setQueryData(["transactions"], rows));
+  await screen.findByText("30 transactions");
+  expect(screen.getAllByRole("row")).toHaveLength(26);
+  fireEvent.click(screen.getByRole("button", { name: "2" }));
+  fireEvent.change(screen.getByLabelText("From"), {
+    target: { value: "2026-12-02" },
+  });
+  expect(screen.getByText("29 transactions")).toBeDefined();
+  expect(screen.getAllByRole("row")).toHaveLength(26);
+});

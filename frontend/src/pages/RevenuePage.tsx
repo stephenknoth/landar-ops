@@ -12,7 +12,8 @@ import {
 import { QuerySection } from "../components/QuerySection";
 import { RecordsPage } from "./RecordsPage";
 import { TransactionsPage, SalesTotals } from "./TransactionsPage";
-import { useWorkspace } from "../hooks/useWorkspace";
+import { useRecords } from "../hooks/useRecords";
+import { useSummary } from "../hooks/useSummary";
 import {
   useEvents,
   useTransactionSources,
@@ -31,7 +32,8 @@ export function RevenuePage({
 }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const { records, summary } = useWorkspace(from, to);
+  const records = useRecords();
+  const summary = useSummary(from, to);
   const transactions = useTransactions();
   const events = useEvents();
   const sources = useTransactionSources();

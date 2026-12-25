@@ -1,11 +1,18 @@
 import { useMemo, useState } from "react";
 import { localDate } from "./format";
-import { useWorkspace } from "./useWorkspace";
+import { useRecords } from "./useRecords";
+import { usePaymentMethods } from "./usePaymentMethods";
+import { useDropdowns } from "./useDropdowns";
 import type { Kind } from "./types";
-import { assignedDropdowns, dropdownDisplayValues } from "./dropdowns";
+import { assignedDropdowns } from "./dropdowns";
+import { useSearchableRecords } from "./useSearchableRecords";
 
 export function useRecordList(kind?: Kind, initialPeriod = "all") {
-  const workspace = useWorkspace();
+  const workspace = {
+    records: useRecords(),
+    paymentMethods: usePaymentMethods(),
+    dropdowns: useDropdowns(),
+  };
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [method, setMethod] = useState<string | null>(null);
@@ -40,94 +47,102 @@ export function useRecordList(kind?: Kind, initialPeriod = "all") {
     setPage(1);
   };
   const [sort, setSort] = useState<string | null>("newest");
-  const records = useMemo(
+  const searchable = useSearchableRecords(
+    workspace.records.data,
+    workspace.dropdowns.data,
+    workspace.paymentMethods.data,
+  );
+  const entries = useMemo(
+    () => searchable.filter(({ record }) => !kind || record.data.kind === kind),
+    [searchable, kind],
+  );
+  const records = useMemo(() => entries.map(({ record }) => record), [entries]);
+  const assignments = useMemo(
+    () => (kind ? assignedDropdowns(workspace.dropdowns.data, kind) : []),
+    [kind, workspace.dropdowns.data],
+  );
+  const filterFields = useMemo(
     () =>
-      (workspace.records.data ?? []).filter(
-        (record) => !kind || record.data.kind === kind,
+      assignments.filter(
+        ({ dropdown, assignment }) =>
+          !assignment.target_field &&
+          ((dropdown.active && assignment.active) ||
+            records.some(
+              (record) =>
+                record.dropdown_values?.[String(assignment.id)] !== undefined,
+            )),
       ),
-    [workspace.records.data, kind],
+    [assignments, records],
   );
-  const assignments = kind
-    ? assignedDropdowns(workspace.dropdowns.data, kind)
-    : [];
-  const categoryLabels = new Map(
-    records.flatMap((record) =>
-      dropdownDisplayValues(record, workspace.dropdowns.data)
-        .filter((field) => field.assignment.target_field)
-        .map((field) => [field.value, field.label] as const),
-    ),
-  );
-  const filterFields = assignments.filter(
-    ({ dropdown, assignment }) =>
-      !assignment.target_field &&
-      ((dropdown.active && assignment.active) ||
-        records.some(
-          (record) =>
-            record.dropdown_values?.[String(assignment.id)] !== undefined,
-        )),
-  );
-  const categories = [
-    ...new Set(
-      records.map(({ data }) =>
-        data.kind === "revenue" ? data.revenue_stream : data.category,
+  const categories = useMemo(() => {
+    const categoryLabels = new Map(
+      entries.flatMap(({ fields }) =>
+        fields
+          .filter((field) => field.assignment.target_field)
+          .map((field) => [field.value, field.label] as const),
       ),
-    ),
-  ]
-    .sort()
-    .map((value) => ({
-      value,
-      label: categoryLabels.get(value) ?? value,
-    }));
-  const filtered = records
-    .filter((record) => {
-      const { data } = record;
-      const date = data.kind === "asset" ? data.purchase_date : data.date;
-      return (
-        [
-          ...Object.values(data),
-          ...dropdownDisplayValues(record, workspace.dropdowns.data).map(
-            (field) => field.label,
-          ),
-          data.kind === "expense"
-            ? (workspace.paymentMethods.data?.find(
-                (item) => item.id === data.payment_method_id,
-              )?.name ?? "")
-            : "",
-        ].some((value) =>
-          String(value).toLowerCase().includes(search.toLowerCase()),
-        ) &&
-        (!source ||
-          (data.kind === "expense" && data.payment_source === source)) &&
-        (!category ||
-          (data.kind === "revenue" ? data.revenue_stream : data.category) ===
-            category) &&
-        (!method ||
-          (data.kind === "expense" &&
-            (method === "unassigned"
-              ? data.payment_method_id == null
-              : String(data.payment_method_id) === method))) &&
-        Object.entries(dropdownFilters).every(
-          ([assignmentId, value]) =>
-            !value ||
-            (value === "unassigned"
-              ? record.dropdown_values?.[assignmentId] === undefined
-              : String(record.dropdown_values?.[assignmentId] ?? "") === value),
-        ) &&
-        (!start || date >= start) &&
-        (!end || date <= end)
-      );
-    })
-    .sort((a, b) => {
-      const first =
-        a.data.kind === "asset" ? a.data.purchase_date : a.data.date;
-      const second =
-        b.data.kind === "asset" ? b.data.purchase_date : b.data.date;
-      return (
-        (sort === "oldest"
-          ? first.localeCompare(second)
-          : second.localeCompare(first)) || b.id - a.id
-      );
-    });
+    );
+    return [
+      ...new Set(
+        records.map(({ data }) =>
+          data.kind === "revenue" ? data.revenue_stream : data.category,
+        ),
+      ),
+    ]
+      .sort()
+      .map((value) => ({
+        value,
+        label: categoryLabels.get(value) ?? value,
+      }));
+  }, [entries, records]);
+  const sorted = useMemo(
+    () =>
+      entries.slice().sort(({ record: a }, { record: b }) => {
+        const first =
+          a.data.kind === "asset" ? a.data.purchase_date : a.data.date;
+        const second =
+          b.data.kind === "asset" ? b.data.purchase_date : b.data.date;
+        return (
+          (sort === "oldest"
+            ? first.localeCompare(second)
+            : second.localeCompare(first)) || b.id - a.id
+        );
+      }),
+    [entries, sort],
+  );
+  const filtered = useMemo(() => {
+    const term = search.toLowerCase();
+    const selectedDropdowns = Object.entries(dropdownFilters);
+    return sorted
+      .filter(({ record, values }) => {
+        const { data } = record;
+        const date = data.kind === "asset" ? data.purchase_date : data.date;
+        return (
+          values.some((value) => value.includes(term)) &&
+          (!source ||
+            (data.kind === "expense" && data.payment_source === source)) &&
+          (!category ||
+            (data.kind === "revenue" ? data.revenue_stream : data.category) ===
+              category) &&
+          (!method ||
+            (data.kind === "expense" &&
+              (method === "unassigned"
+                ? data.payment_method_id == null
+                : String(data.payment_method_id) === method))) &&
+          selectedDropdowns.every(
+            ([assignmentId, value]) =>
+              !value ||
+              (value === "unassigned"
+                ? record.dropdown_values?.[assignmentId] === undefined
+                : String(record.dropdown_values?.[assignmentId] ?? "") ===
+                  value),
+          ) &&
+          (!start || date >= start) &&
+          (!end || date <= end)
+        );
+      })
+      .map(({ record }) => record);
+  }, [sorted, search, source, category, method, dropdownFilters, start, end]);
   const currentPage = Math.min(
     page,
     Math.max(1, Math.ceil(filtered.length / 10)),

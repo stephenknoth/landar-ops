@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { App } from "./App";
 import { theme } from "./theme";
 import "./theme/fonts";
@@ -40,7 +41,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <MantineProvider theme={theme}>
         <Notifications position="top-right" limit={1} autoClose={2600} />
         <BrowserRouter>
-          <App />
+          <ErrorBoundary reload>
+            <App />
+          </ErrorBoundary>
         </BrowserRouter>
       </MantineProvider>
     </QueryClientProvider>
