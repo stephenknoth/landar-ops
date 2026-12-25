@@ -51,7 +51,7 @@ def summarize(
     records: list[Record],
     start: date | None,
     end: date | None,
-    transactions: list[Transaction] | None = None,
+    transactions: list[Transaction],
 ) -> Summary:
     """Reproduce workbook contribution formulas with exact decimal arithmetic."""
     contributions: dict[str, Contribution] = {}
@@ -95,7 +95,7 @@ def summarize(
             if entry.receipt_mode == "Manual":
                 item.revenue_generated += entry.amount_received
     fees = Decimal(0)
-    for transaction in transactions or []:
+    for transaction in transactions:
         if (start and transaction.business_date < start) or (
             end and transaction.business_date > end
         ):

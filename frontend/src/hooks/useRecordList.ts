@@ -7,7 +7,7 @@ import type { Kind } from "./types";
 import { assignedDropdowns } from "./dropdowns";
 import { useSearchableRecords } from "./useSearchableRecords";
 
-export function useRecordList(kind?: Kind, initialPeriod = "all") {
+export function useRecordList(kind: Kind, initialPeriod = "all") {
   const workspace = {
     records: useRecords(),
     paymentMethods: usePaymentMethods(),
@@ -53,12 +53,12 @@ export function useRecordList(kind?: Kind, initialPeriod = "all") {
     workspace.paymentMethods.data,
   );
   const entries = useMemo(
-    () => searchable.filter(({ record }) => !kind || record.data.kind === kind),
+    () => searchable.filter(({ record }) => record.data.kind === kind),
     [searchable, kind],
   );
   const records = useMemo(() => entries.map(({ record }) => record), [entries]);
   const assignments = useMemo(
-    () => (kind ? assignedDropdowns(workspace.dropdowns.data, kind) : []),
+    () => assignedDropdowns(workspace.dropdowns.data, kind),
     [kind, workspace.dropdowns.data],
   );
   const filterFields = useMemo(
@@ -159,7 +159,8 @@ export function useRecordList(kind?: Kind, initialPeriod = "all") {
     setPage(1);
   };
   return {
-    ...workspace,
+    paymentMethods: workspace.paymentMethods,
+    dropdowns: workspace.dropdowns,
     period,
     setPeriod: (value: string) => {
       setPeriod(value);
