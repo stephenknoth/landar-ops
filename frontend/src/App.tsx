@@ -6,7 +6,6 @@ import { Alert, Button, Center, Loader, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./hooks/useAuth";
-import { ApiError } from "./hooks/api";
 import { WorkspaceLayout } from "./components/WorkspaceLayout";
 import { RecordEditor } from "./components/RecordEditor";
 import { LoginPage } from "./pages/LoginPage";
@@ -23,7 +22,7 @@ export function App() {
 
   const { online } = useNetwork();
   const [offlineStart, setOfflineStart] = useState(() => !navigator.onLine);
-  const id = auth.me.data?.id;
+  const id = auth.user?.id;
   useEffect(() => {
     if (id && !offlineStart) {
       try {
@@ -50,10 +49,12 @@ export function App() {
     );
   }
   if (
-    auth.status.isPending ||
-    (!auth.status.data?.setup_required &&
-      auth.me.isPending &&
-      !auth.status.error)
+    !auth.user &&
+    !auth.expired &&
+    (auth.status.isPending ||
+      (!auth.status.data?.setup_required &&
+        auth.me.isPending &&
+        !auth.status.error))
   ) {
     return (
       <Center mih="100vh" bg="#f3f1eb">
@@ -66,22 +67,12 @@ export function App() {
       </Center>
     );
   }
-  if (
-    auth.status.error ||
-    (auth.me.error &&
-      !(auth.me.error instanceof ApiError && auth.me.error.status === 401))
-  ) {
+  if (!auth.user && auth.connectionError) {
     return (
       <Center mih="100vh">
         <Alert color="red" title="We couldn’t reach your workspace">
-          {auth.status.error?.message ?? auth.me.error?.message}
-          <Button
-            variant="subtle"
-            onClick={() => {
-              void auth.status.refetch();
-              void auth.me.refetch();
-            }}
-          >
+          {auth.connectionError.message}
+          <Button variant="subtle" onClick={auth.retry}>
             Try again
           </Button>
           <Button variant="subtle" onClick={() => setOfflineStart(true)}>
@@ -91,7 +82,7 @@ export function App() {
       </Center>
     );
   }
-  if (auth.status.data?.setup_required || !auth.me.data || auth.me.error) {
+  if (!auth.user) {
     return (
       <LoginPage
         setup={auth.status.data?.setup_required ?? false}
@@ -102,15 +93,25 @@ export function App() {
     );
   }
   return (
-    <Workspace key={auth.me.data.id} user={auth.me.data} logout={auth.logout} />
+    <Workspace
+      key={auth.user.id}
+      user={auth.user}
+      logout={auth.logout}
+      connectionError={auth.connectionError}
+      retry={auth.retry}
+    />
   );
 }
 
 function Workspace({
   user,
   logout,
+  connectionError,
+  retry,
 }: {
   user: User;
+  connectionError: Error | null;
+  retry: () => void;
   logout: ReturnType<typeof useAuth>["logout"];
 }) {
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -131,6 +132,14 @@ function Workspace({
           })
         }
       >
+        {connectionError && (
+          <Alert color="yellow" title="Workspace connection interrupted">
+            {connectionError.message}
+            <Button variant="subtle" onClick={retry}>
+              Try again
+            </Button>
+          </Alert>
+        )}
         <DeviceDrafts
           userId={user.id}
           onOpen={(local) => setEditor({ kind: local.data.kind, local })}

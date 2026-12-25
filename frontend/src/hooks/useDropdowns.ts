@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
-import { api, ApiError, refreshWorkspace } from "./api";
+import { api, ApiError, invalidateQueries } from "./api";
 import type {
   DropdownAssignmentInput,
   DropdownCatalog,
@@ -63,7 +63,7 @@ export function useDropdownEditor(
         },
       ),
     onSuccess: async () => {
-      await refreshWorkspace(client);
+      await invalidateQueries(client, ["dropdowns", "audit"]);
       notifications.show({ message: "Dropdown list saved.", color: "forest" });
       onClose();
     },

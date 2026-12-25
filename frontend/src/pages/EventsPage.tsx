@@ -1,3 +1,4 @@
+import { QuerySection } from "../components/QuerySection";
 import { useState } from "react";
 import {
   Alert,
@@ -57,10 +58,14 @@ function EventEditor({
   const save = useSalesMutation<
     EventInput & { revision?: number },
     BusinessEvent
-  >(event ? `/events/${event.id}` : "/events", event ? "PUT" : "POST");
+  >(event ? `/events/${event.id}` : "/events", event ? "PUT" : "POST", [
+    "events",
+    "audit",
+  ]);
   const remove = useSalesMutation<undefined, { message: string }>(
     `/events/${event?.id}?revision=${event?.revision}`,
     "DELETE",
+    ["events", "audit"],
   );
   const [deleting, setDeleting] = useState(false);
   return (
@@ -224,7 +229,7 @@ export function EventsPage({
     : [];
   return (
     <Stack>
-      {events.error && <Alert color="red">{events.error.message}</Alert>}
+      <QuerySection queries={[events]}>{null}</QuerySection>
       {event ? (
         <>
           <Group justify="space-between">
@@ -238,25 +243,29 @@ export function EventsPage({
             {event.start_date} – {event.end_date} · {event.location}
           </Text>
           <Text>{event.notes}</Text>
-          <SimpleGrid cols={{ base: 2, sm: 4 }}>
-            {metrics.map((m) => (
-              <Paper key={m.label} withBorder p="md">
-                <Text c="dimmed" size="sm">
-                  {m.label}
-                </Text>
-                <Text fw={600}>{m.value}</Text>
-              </Paper>
-            ))}
-          </SimpleGrid>
+          <QuerySection queries={[records, transactions]}>
+            <SimpleGrid cols={{ base: 2, sm: 4 }}>
+              {metrics.map((m) => (
+                <Paper key={m.label} withBorder p="md">
+                  <Text c="dimmed" size="sm">
+                    {m.label}
+                  </Text>
+                  <Text fw={600}>{m.value}</Text>
+                </Paper>
+              ))}
+            </SimpleGrid>
+          </QuerySection>
           <Title order={4}>Associated records</Title>
-          {linked.map((r) => (
-            <Button key={r.id} variant="light" onClick={() => onSelect(r)}>
-              {r.data.kind} ·{" "}
-              {r.data.kind !== "asset"
-                ? r.data.date + " · " + r.data.project
-                : ""}
-            </Button>
-          ))}
+          <QuerySection queries={[records]}>
+            {linked.map((r) => (
+              <Button key={r.id} variant="light" onClick={() => onSelect(r)}>
+                {r.data.kind} ·{" "}
+                {r.data.kind !== "asset"
+                  ? r.data.date + " · " + r.data.project
+                  : ""}
+              </Button>
+            ))}
+          </QuerySection>
           <TransactionsPage key={event.id} eventId={event.id} embedded />
         </>
       ) : (
@@ -310,16 +319,18 @@ export function EventsPage({
                       {e.start_date} – {e.end_date} · {e.location}
                     </Text>
                   </Stack>
-                  <Text fw={600}>
-                    {money(
-                      sumMoney(
-                        (transactions.data ?? []).filter(
-                          (t) => t.event_id === e.id,
+                  <QuerySection queries={[transactions]}>
+                    <Text fw={600}>
+                      {money(
+                        sumMoney(
+                          (transactions.data ?? []).filter(
+                            (t) => t.event_id === e.id,
+                          ),
+                          "net_sales",
                         ),
-                        "net_sales",
-                      ),
-                    )}
-                  </Text>
+                      )}
+                    </Text>
+                  </QuerySection>
                 </Group>
               </Paper>
             ))}

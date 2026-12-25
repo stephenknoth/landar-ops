@@ -309,6 +309,7 @@ describe("shared record flows", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { wrapper, client } = testProvider();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
     const { result } = renderHook(() => useWorkspace(), { wrapper });
     await waitFor(() => expect(result.current.records.isSuccess).toBe(true));
     expect(result.current.summary.data?.expenses).toBe("0");
@@ -324,6 +325,7 @@ describe("shared record flows", () => {
         ([url, init]) => url === "/api/records" && init?.method === "GET",
       ),
     ).toHaveLength(2);
+    expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([["records"], ["summary"], ["audit"]]);
     client.clear();
   });
 

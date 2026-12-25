@@ -10,9 +10,15 @@ export function useAuth() {
   });
   const me = useQuery({
     queryKey: ["me"],
-    queryFn: () => api<User>("/auth/me"),
-    retry: (count, error) =>
-      !(error instanceof ApiError && error.status === 401) && count < 1,
+    queryFn: async () => {
+      try {
+        return await api<User>("/auth/me");
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) return null;
+        throw error;
+      }
+    },
+    retry: 1,
     enabled: status.data !== undefined && !status.data.setup_required,
   });
   const authenticate = useMutation({
@@ -41,5 +47,21 @@ export function useAuth() {
       window.location.assign("/");
     },
   });
-  return { status, me, authenticate, logout };
+  const expired = me.data === null;
+  const user = expired || status.data?.setup_required ? undefined : me.data;
+  const connectionError = expired ? null : (status.error ?? me.error);
+  const retry = () => {
+    void status.refetch();
+    if (status.data && !status.data.setup_required) void me.refetch();
+  };
+  return {
+    status,
+    me,
+    authenticate,
+    logout,
+    user,
+    expired,
+    connectionError,
+    retry,
+  };
 }

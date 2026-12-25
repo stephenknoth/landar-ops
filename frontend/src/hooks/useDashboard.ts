@@ -86,6 +86,7 @@ export function useDashboard(initialPeriod = "all") {
   });
   return {
     ...workspace,
+    transactions,
     period,
     setPeriod,
     chart,

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
-import { api, refreshWorkspace } from "./api";
+import { api, invalidateQueries } from "./api";
 import type { AuditEntry, User, UserInput, UserUpdate } from "./types";
 
 export function useAdmin() {
@@ -26,8 +26,12 @@ export function useAdmin() {
         id ? "PUT" : "POST",
         input,
       ),
-    onSuccess: async () => {
-      await refreshWorkspace(client);
+    onSuccess: async (user) => {
+      await invalidateQueries(client, [
+        "users",
+        "audit",
+        ...(client.getQueryData<User>(["me"])?.id === user.id ? ["me"] : []),
+      ]);
       notifications.show({ message: "User account updated.", color: "forest" });
     },
     onError: (error) =>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Accordion,
   Alert,
@@ -55,7 +55,7 @@ export function TransactionImport({ onClose }: { onClose: () => void }) {
   const [groups, setGroups] = useState<Record<string, Assignment>>({});
   const [overrides, setOverrides] = useState<Record<number, Assignment>>({});
   const [names, setNames] = useState<Record<string, string>>({});
-  const [updates, setUpdates] = useState<number[]>([]);
+  const [updates, setUpdates] = useState(() => new Set<number>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const confirm = useSalesMutation<
@@ -64,87 +64,115 @@ export function TransactionImport({ onClose }: { onClose: () => void }) {
       new_events: Record<string, EventInput>;
     },
     ImportHistory
-  >("/transaction-imports/confirm");
-  const groupKey = (row: ImportRow) =>
-    mode === "daily"
-      ? row.incoming.data.business_date
-      : mode === "single"
-        ? "single"
-        : String(row.row);
-  const rows = preview?.rows.filter((row) => row.state !== "unchanged") ?? [];
-  const groupedRows = new Map<string, ImportRow[]>();
-  for (const row of rows) {
-    const key = groupKey(row);
-    groupedRows.set(key, [...(groupedRows.get(key) ?? []), row]);
-  }
-  const defaultGroup = (key: string): Assignment => ({
-    ...noAssignment,
-    event: mode === "manual" ? "none" : "new:" + key,
-  });
-  const assignment = (row: ImportRow): Assignment =>
-    overrides[row.row] ??
-    (row.previous
-      ? {
-          event:
-            row.previous.event_id === null
-              ? "none"
-              : String(row.previous.event_id),
-          stream: row.previous.revenue_stream,
-          partner: row.previous.partner,
-        }
-      : (groups[groupKey(row)] ?? defaultGroup(groupKey(row))));
-  const eventName = (key: string) =>
-    names[key] ??
-    (mode === "daily"
-      ? "Pop-up · " + key
-      : mode === "single"
-        ? "Imported sales event"
-        : "Sale event · " + key);
-  const selected = rows.filter(
-    (row) => row.state === "new" || updates.includes(row.row),
+  >("/transaction-imports/confirm", "POST", [
+    "transactions",
+    "transaction-imports",
+    "events",
+    "records",
+    "summary",
+    "audit",
+  ]);
+  const groupKey = useCallback(
+    (row: ImportRow) =>
+      mode === "daily"
+        ? row.incoming.data.business_date
+        : mode === "single"
+          ? "single"
+          : String(row.row),
+    [mode],
   );
-  const selections: ImportSelection[] = selected.map((row) => {
-    const value = assignment(row);
-    const existingEvent = events.data?.find(
-      (event) => String(event.id) === value.event,
-    );
-    return {
-      ...emptyClassification,
-      notes: row.previous?.notes ?? "",
-      project_revenue_id: row.previous?.project_revenue_id ?? null,
-      row: row.row,
-      expected_revision: row.previous?.revision ?? null,
-      confirm_update: row.state === "changed",
-      event_id:
-        value.event === "none" || value.event.startsWith("new:")
-          ? null
-          : Number(value.event),
-      new_event_key: value.event.startsWith("new:")
-        ? value.event.slice(4)
-        : null,
-      revenue_stream: value.stream || existingEvent?.revenue_stream || "",
-      partner: value.partner,
-    };
-  });
-  const newEvents: Record<string, EventInput> = {};
-  for (const selection of selections) {
-    const key = selection.new_event_key;
-    if (key === null) continue;
-    const associated = selected.filter(
-      (row) => assignment(row).event === "new:" + key,
-    );
-    const dates = associated
-      .map((row) => row.incoming.data.business_date)
-      .sort();
-    newEvents[key] = {
-      name: eventName(key),
-      start_date: dates[0],
-      end_date: dates[dates.length - 1],
-      location: associated[0].incoming.details.location,
-      notes: "",
-      revenue_stream: groups[key]?.stream ?? "",
-    };
-  }
+  const rows = useMemo(
+    () => preview?.rows.filter((row) => row.state !== "unchanged") ?? [],
+    [preview],
+  );
+  const groupedRows = useMemo(() => {
+    const result = new Map<string, ImportRow[]>();
+    for (const row of rows) {
+      const key = groupKey(row);
+      const group = result.get(key);
+      if (group) group.push(row);
+      else result.set(key, [row]);
+    }
+    return result;
+  }, [rows, groupKey]);
+  const defaultGroup = useCallback(
+    (key: string): Assignment => ({
+      ...noAssignment,
+      event: mode === "manual" ? "none" : "new:" + key,
+    }),
+    [mode],
+  );
+  const assignment = useCallback(
+    (row: ImportRow): Assignment =>
+      overrides[row.row] ??
+      (row.previous
+        ? {
+            event:
+              row.previous.event_id === null
+                ? "none"
+                : String(row.previous.event_id),
+            stream: row.previous.revenue_stream,
+            partner: row.previous.partner,
+          }
+        : (groups[groupKey(row)] ?? defaultGroup(groupKey(row)))),
+    [overrides, groups, groupKey, defaultGroup],
+  );
+  const eventName = useCallback(
+    (key: string) =>
+      names[key] ??
+      (mode === "daily"
+        ? "Pop-up · " + key
+        : mode === "single"
+          ? "Imported sales event"
+          : "Sale event · " + key),
+    [names, mode],
+  );
+  const eventsById = useMemo(
+    () => new Map(events.data?.map((event) => [String(event.id), event])),
+    [events.data],
+  );
+  const { selected, selections, newEvents } = useMemo(() => {
+    const selected: ImportRow[] = [];
+    const selections: ImportSelection[] = [];
+    const newEvents: Record<string, EventInput> = {};
+    for (const row of rows) {
+      if (row.state !== "new" && !updates.has(row.row)) continue;
+      selected.push(row);
+      const value = assignment(row);
+      const key = value.event.startsWith("new:") ? value.event.slice(4) : null;
+      selections.push({
+        ...emptyClassification,
+        notes: row.previous?.notes ?? "",
+        project_revenue_id: row.previous?.project_revenue_id ?? null,
+        row: row.row,
+        expected_revision: row.previous?.revision ?? null,
+        confirm_update: row.state === "changed",
+        event_id:
+          value.event === "none" || key !== null ? null : Number(value.event),
+        new_event_key: key,
+        revenue_stream:
+          value.stream || eventsById.get(value.event)?.revenue_stream || "",
+        partner: value.partner,
+      });
+      if (key === null) continue;
+      const date = row.incoming.data.business_date;
+      const event = newEvents[key];
+      if (event) {
+        if (date < event.start_date) event.start_date = date;
+        if (date > event.end_date) event.end_date = date;
+      } else {
+        newEvents[key] = {
+          name: eventName(key),
+          start_date: date,
+          end_date: date,
+          location: row.incoming.details.location,
+          notes: "",
+          revenue_stream: groups[key]?.stream ?? "",
+        };
+      }
+    }
+    return { selected, selections, newEvents };
+  }, [rows, updates, assignment, eventsById, eventName, groups]);
   const upload = async (file: File | null) => {
     if (!file) {
       setPreview(null);
@@ -171,7 +199,7 @@ export function TransactionImport({ onClose }: { onClose: () => void }) {
       setGroups({});
       setOverrides({});
       setNames({});
-      setUpdates([]);
+      setUpdates(new Set());
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -442,14 +470,15 @@ export function TransactionImport({ onClose }: { onClose: () => void }) {
                           <>
                             <Checkbox
                               label="Confirm update"
-                              checked={updates.includes(row.row)}
+                              checked={updates.has(row.row)}
                               onChange={(e) => {
                                 const checked = e.currentTarget.checked;
-                                setUpdates((old) =>
-                                  checked
-                                    ? [...old, row.row]
-                                    : old.filter((id) => id !== row.row),
-                                );
+                                setUpdates((old) => {
+                                  const next = new Set(old);
+                                  if (checked) next.add(row.row);
+                                  else next.delete(row.row);
+                                  return next;
+                                });
                               }}
                             />
                             <Stack gap={2}>
@@ -510,10 +539,7 @@ export function TransactionImport({ onClose }: { onClose: () => void }) {
                           ? "No event"
                           : assignment(row).event.startsWith("new:")
                             ? eventName(assignment(row).event.slice(4))
-                            : events.data?.find(
-                                (event) =>
-                                  String(event.id) === assignment(row).event,
-                              )?.name}
+                            : eventsById.get(assignment(row).event)?.name}
                         <Text size="xs">
                           {assignment(row).stream || "Unclassified"} ·{" "}
                           {assignment(row).partner || "Business"}

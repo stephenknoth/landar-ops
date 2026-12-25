@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
-import { api, refreshWorkspace } from "./api";
+import { api, invalidateQueries } from "./api";
 import type { PaymentMethod, PaymentMethodInput } from "./types";
 
 export function usePaymentMethodEditor(
@@ -31,7 +31,7 @@ export function usePaymentMethodEditor(
         },
       ),
     onSuccess: async () => {
-      await refreshWorkspace(client);
+      await invalidateQueries(client, ["payment-methods", "audit"]);
       notifications.show({ message: "Payment method saved.", color: "forest" });
       onClose();
     },

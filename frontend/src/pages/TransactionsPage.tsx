@@ -1,9 +1,8 @@
+import { QuerySection } from "../components/QuerySection";
 import { useState } from "react";
 import {
-  Alert,
   Button,
   Group,
-  Loader,
   Paper,
   Select,
   SimpleGrid,
@@ -144,18 +143,13 @@ export function TransactionsPage({
           <Button onClick={() => setEditor("new")}>Record transaction</Button>
         </Group>
       </Group>
-      {transactions.error && (
-        <Alert color="red">{transactions.error.message}</Alert>
-      )}
-      {transactions.isPending ? (
-        <Loader />
-      ) : (
-        <Tabs defaultValue="register">
-          <Tabs.List>
-            <Tabs.Tab value="register">Sales register</Tabs.Tab>
-            <Tabs.Tab value="history">Import history</Tabs.Tab>
-          </Tabs.List>
-          <Tabs.Panel value="register" pt="md">
+      <Tabs defaultValue="register">
+        <Tabs.List>
+          <Tabs.Tab value="register">Sales register</Tabs.Tab>
+          <Tabs.Tab value="history">Import history</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="register" pt="md">
+          <QuerySection queries={[transactions]}>
             <Stack>
               <SimpleGrid cols={{ base: 2, sm: 4 }}>
                 <TextInput
@@ -273,12 +267,11 @@ export function TransactionsPage({
                 <Text c="dimmed">No matching transactions.</Text>
               )}
             </Stack>
-          </Tabs.Panel>
-          <Tabs.Panel value="history" pt="md">
-            <Stack>
-              {history.error && (
-                <Alert color="red">{history.error.message}</Alert>
-              )}
+          </QuerySection>
+        </Tabs.Panel>
+        <Tabs.Panel value="history" pt="md">
+          <Stack>
+            <QuerySection queries={[history]}>
               {(history.data ?? []).map((item) => (
                 <Paper key={item.id} withBorder p="md">
                   <Text fw={600}>{item.filename}</Text>
@@ -290,10 +283,10 @@ export function TransactionsPage({
                 </Paper>
               ))}
               {!history.data?.length && <Text c="dimmed">No imports yet.</Text>}
-            </Stack>
-          </Tabs.Panel>
-        </Tabs>
-      )}
+            </QuerySection>
+          </Stack>
+        </Tabs.Panel>
+      </Tabs>
       {editor && (
         <TransactionEditor
           eventId={eventId}

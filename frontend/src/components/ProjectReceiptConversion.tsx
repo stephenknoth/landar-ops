@@ -23,7 +23,12 @@ export function ProjectReceiptConversion({
   const convert = useSalesMutation<
     { revision: number; payments: Record<string, number>; confirmed: boolean },
     { message: string }
-  >(`/records/${record.id}/convert-receipts`);
+  >(`/records/${record.id}/convert-receipts`, "POST", [
+    "transactions",
+    "records",
+    "summary",
+    "audit",
+  ]);
   if (record.data.kind !== "revenue") return null;
   if (record.data.receipt_mode === "Transaction-backed")
     return <Text size="sm">Receipt mode: Transaction-backed</Text>;

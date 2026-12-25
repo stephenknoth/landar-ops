@@ -68,6 +68,7 @@ export function TransactionEditor({
   >(
     transaction ? `/transactions/${transaction.id}` : "/transactions",
     transaction ? "PUT" : "POST",
+    ["transactions", "records", "summary", "audit"],
   );
   const change = <K extends keyof TransactionInput>(
     key: K,

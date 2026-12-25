@@ -1,6 +1,5 @@
 import {
   Accordion,
-  Alert,
   Badge,
   Box,
   Button,
@@ -10,7 +9,6 @@ import {
   SegmentedControl,
   Select,
   SimpleGrid,
-  Skeleton,
   Stack,
   Table,
   Text,
@@ -28,6 +26,7 @@ import { Link } from "react-router-dom";
 import { useMobile } from "../hooks/useMobile";
 import { MobileHeader } from "../components/MobileHeader";
 import { MobileOverview, PendingReviews } from "../components/MobileOverview";
+import { QuerySection } from "../components/QuerySection";
 import { useDashboard } from "../hooks/useDashboard";
 import { money } from "../hooks/format";
 import { StatCard } from "../components/StatCard";
@@ -48,28 +47,7 @@ export function DashboardPage({
   const phone = useMobile();
   const state = useDashboard(phone ? "month" : "all");
   const summary = state.summary.data;
-  if (state.summary.isPending)
-    return (
-      <Stack gap="md">
-        {phone ? <MobileHeader title="Overview" /> : <Skeleton height={36} />}
-        <SimpleGrid cols={{ base: 1, sm: 4 }}>
-          {[1, 2, 3, 4].map((key) => (
-            <Skeleton height={115} key={key} />
-          ))}
-        </SimpleGrid>
-        <Skeleton height={200} />
-      </Stack>
-    );
-  if (state.summary.error || !summary)
-    return (
-      <Alert color="red" title="Could not load overview">
-        {state.summary.error?.message}
-        <Button variant="subtle" onClick={() => void state.summary.refetch()}>
-          Retry
-        </Button>
-      </Alert>
-    );
-  const contributions = (
+  const contributions = summary && (
     <Paper p="md">
       <Group justify="space-between" mb="sm">
         <Text fw={600}>Contribution summary</Text>
@@ -173,14 +151,14 @@ export function DashboardPage({
             period={state.period}
             onPeriod={state.setPeriod}
           />
-          <MobileOverview summary={summary} period={state.period} />
-          {state.records.isPending ? (
-            <Skeleton height={70} />
-          ) : state.records.error ? (
-            <Alert color="red">{state.records.error.message}</Alert>
-          ) : (
+          <QuerySection queries={[state.summary]}>
+            {summary && (
+              <MobileOverview summary={summary} period={state.period} />
+            )}
+          </QuerySection>
+          <QuerySection queries={[state.records]}>
             <PendingReviews pending={state.pending} onSelect={onSelect} />
-          )}
+          </QuerySection>
         </Box>
       ) : (
         <>
@@ -210,46 +188,52 @@ export function DashboardPage({
               </Button>
             </Group>
           </Group>
-          <SimpleGrid cols={{ base: 2, lg: 4 }} spacing="md">
-            <StatCard
-              label="Revenue received"
-              value={money(summary.revenue_received)}
-              detail={`${money(summary.project_contribution)} project contribution · ${money(summary.transaction_processing_fees ?? 0)} processing fees`}
-              icon={IconTrendingUp}
-            />
-            <StatCard
-              label="Total expenses"
-              value={money(summary.expenses)}
-              detail={`${money(summary.reimbursements_owed)} reimbursements owed`}
-              icon={IconReceipt}
-              color="ember"
-            />
-            <StatCard
-              label="Time contributed"
-              value={`${Number(summary.total_hours)} hrs`}
-              detail={`${money(summary.time_value)} contribution value`}
-              icon={IconClock}
-            />
-            <StatCard
-              label="Asset value"
-              value={money(summary.asset_value)}
-              detail={`${summary.asset_count} units · current holdings, all dates`}
-              icon={IconCube}
-              color="stone"
-            />
-          </SimpleGrid>
+          <QuerySection queries={[state.summary]}>
+            {summary && (
+              <SimpleGrid cols={{ base: 2, lg: 4 }} spacing="md">
+                <StatCard
+                  label="Revenue received"
+                  value={money(summary.revenue_received)}
+                  detail={`${money(summary.project_contribution)} project contribution · ${money(summary.transaction_processing_fees ?? 0)} processing fees`}
+                  icon={IconTrendingUp}
+                />
+                <StatCard
+                  label="Total expenses"
+                  value={money(summary.expenses)}
+                  detail={`${money(summary.reimbursements_owed)} reimbursements owed`}
+                  icon={IconReceipt}
+                  color="ember"
+                />
+                <StatCard
+                  label="Time contributed"
+                  value={`${Number(summary.total_hours)} hrs`}
+                  detail={`${money(summary.time_value)} contribution value`}
+                  icon={IconClock}
+                />
+                <StatCard
+                  label="Asset value"
+                  value={money(summary.asset_value)}
+                  detail={`${summary.asset_count} units · current holdings, all dates`}
+                  icon={IconCube}
+                  color="stone"
+                />
+              </SimpleGrid>
+            )}
+          </QuerySection>
         </>
       )}
-      {phone ? (
-        <Accordion variant="contained">
-          <Accordion.Item value="summary">
-            <Accordion.Control>Contribution details</Accordion.Control>
-            <Accordion.Panel>{contributions}</Accordion.Panel>
-          </Accordion.Item>
-        </Accordion>
-      ) : (
-        contributions
-      )}
+      <QuerySection queries={[state.summary]}>
+        {phone ? (
+          <Accordion variant="contained">
+            <Accordion.Item value="summary">
+              <Accordion.Control>Contribution details</Accordion.Control>
+              <Accordion.Panel>{contributions}</Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
+        ) : (
+          contributions
+        )}
+      </QuerySection>
       <Grid gutter="md">
         <Grid.Col span={{ base: 12, lg: 8 }}>
           <Paper p="md">
@@ -259,28 +243,28 @@ export function DashboardPage({
                 Last {state.activity.length} updated
               </Text>
             </Group>
-            {state.records.error ? (
-              <Alert color="red">{state.records.error.message}</Alert>
-            ) : state.activity.length ? (
-              phone ? (
-                <MobileRecords
-                  records={state.activity}
-                  dropdowns={state.dropdowns.data}
-                  onSelect={onSelect}
-                />
+            <QuerySection queries={[state.records]}>
+              {state.activity.length ? (
+                phone ? (
+                  <MobileRecords
+                    records={state.activity}
+                    dropdowns={state.dropdowns.data}
+                    onSelect={onSelect}
+                  />
+                ) : (
+                  <RecordTable
+                    records={state.activity}
+                    onSelect={onSelect}
+                    paymentMethods={state.paymentMethods.data ?? []}
+                    dropdowns={state.dropdowns.data}
+                  />
+                )
               ) : (
-                <RecordTable
-                  records={state.activity}
-                  onSelect={onSelect}
-                  paymentMethods={state.paymentMethods.data ?? []}
-                  dropdowns={state.dropdowns.data}
-                />
-              )
-            ) : (
-              <Text c="dimmed" size="sm" py="md">
-                No records in this period.
-              </Text>
-            )}
+                <Text c="dimmed" size="sm" py="md">
+                  No records in this period.
+                </Text>
+              )}
+            </QuerySection>
           </Paper>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 4 }}>
@@ -289,40 +273,44 @@ export function DashboardPage({
               <Paper p="md">
                 <Group justify="space-between" mb="sm">
                   <Text fw={600}>Pending reimbursements</Text>
-                  <Badge
-                    variant="light"
-                    color={state.pending.length ? "ember" : "gray"}
-                  >
-                    {state.pending.length}
-                  </Badge>
+                  {state.records.isSuccess && (
+                    <Badge
+                      variant="light"
+                      color={state.pending.length ? "ember" : "gray"}
+                    >
+                      {state.pending.length}
+                    </Badge>
+                  )}
                 </Group>
-                {state.pending.length ? (
-                  <Stack gap="xs">
-                    {state.pending.slice(0, 5).map((record) => (
-                      <Button
-                        key={record.id}
-                        justify="space-between"
-                        variant="light"
-                        color="ember"
-                        rightSection={<IconArrowRight size={14} />}
-                        onClick={() => onSelect(record)}
-                      >
-                        {record.data.kind === "expense"
-                          ? `${record.data.vendor} · ${money(record.data.amount)}`
-                          : ""}
-                      </Button>
-                    ))}
-                    <Text size="xs" c="dimmed">
-                      {user.role === "admin"
-                        ? "Select an expense to review."
-                        : "Administrator approval required."}
+                <QuerySection queries={[state.records]}>
+                  {state.pending.length ? (
+                    <Stack gap="xs">
+                      {state.pending.slice(0, 5).map((record) => (
+                        <Button
+                          key={record.id}
+                          justify="space-between"
+                          variant="light"
+                          color="ember"
+                          rightSection={<IconArrowRight size={14} />}
+                          onClick={() => onSelect(record)}
+                        >
+                          {record.data.kind === "expense"
+                            ? `${record.data.vendor} · ${money(record.data.amount)}`
+                            : ""}
+                        </Button>
+                      ))}
+                      <Text size="xs" c="dimmed">
+                        {user.role === "admin"
+                          ? "Select an expense to review."
+                          : "Administrator approval required."}
+                      </Text>
+                    </Stack>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      No pending reimbursements.
                     </Text>
-                  </Stack>
-                ) : (
-                  <Text size="sm" c="dimmed">
-                    No pending reimbursements.
-                  </Text>
-                )}
+                  )}
+                </QuerySection>
                 <Button
                   mt="sm"
                   variant="subtle"
@@ -347,24 +335,26 @@ export function DashboardPage({
                   View revenue
                 </Button>
               </Group>
-              <Text fw={600} size="24px">
-                {money(state.outstandingRevenue)}
-              </Text>
-              <Text size="xs" c="dimmed" mb="sm">
-                Contract value less payments received
-              </Text>
-              <Group justify="space-between">
-                <Text size="sm">Unpaid entries</Text>
-                <Text size="sm" fw={500}>
-                  {state.unpaidCount}
+              <QuerySection queries={[state.records]}>
+                <Text fw={600} size="24px">
+                  {money(state.outstandingRevenue)}
                 </Text>
-              </Group>
-              <Group justify="space-between" mt={6}>
-                <Text size="sm">Partially paid entries</Text>
-                <Text size="sm" fw={500}>
-                  {state.partialCount}
+                <Text size="xs" c="dimmed" mb="sm">
+                  Contract value less payments received
                 </Text>
-              </Group>
+                <Group justify="space-between">
+                  <Text size="sm">Unpaid entries</Text>
+                  <Text size="sm" fw={500}>
+                    {state.unpaidCount}
+                  </Text>
+                </Group>
+                <Group justify="space-between" mt={6}>
+                  <Text size="sm">Partially paid entries</Text>
+                  <Text size="sm" fw={500}>
+                    {state.partialCount}
+                  </Text>
+                </Group>
+              </QuerySection>
             </Paper>
           </Stack>
         </Grid.Col>
@@ -396,7 +386,9 @@ export function DashboardPage({
                 </Button>
               </Group>
               <Box maw={900}>
-                <ActivityChart months={state.months} mode={state.chart} />
+                <QuerySection queries={[state.records, state.transactions]}>
+                  <ActivityChart months={state.months} mode={state.chart} />
+                </QuerySection>
               </Box>
             </Accordion.Panel>
           </Accordion.Item>
