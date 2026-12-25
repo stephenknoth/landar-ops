@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import {
   Alert,
   Avatar,
@@ -283,11 +284,13 @@ export function AdminPage({ user }: { user: User }) {
         </Tabs.Panel>
       </Tabs>
       {page.editor && (
-        <UserEditor
-          user={page.editor.user}
-          currentUser={user}
-          onClose={() => page.setEditor(null)}
-        />
+        <ErrorBoundary onClose={() => page.setEditor(null)}>
+          <UserEditor
+            user={page.editor.user}
+            currentUser={user}
+            onClose={() => page.setEditor(null)}
+          />
+        </ErrorBoundary>
       )}
     </Stack>
   );

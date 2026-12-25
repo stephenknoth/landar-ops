@@ -1,4 +1,4 @@
-import { type ReactNode, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   ActionIcon,
   Box,
@@ -45,36 +45,18 @@ const options = [
   { kind: "asset", label: "Add asset", icon: IconCube },
 ] as const;
 
-export function MobileLayout({
+export function MobileWorkspaceHeader({
   user,
-  children,
   onAccount,
   onSearch,
-  onAdd,
-  onLogout,
-  loggingOut,
 }: {
   user: User;
-  children: ReactNode;
   onAccount: () => void;
   onSearch: () => void;
-  onAdd: (kind: Kind) => void;
-  onLogout: () => void;
-  loggingOut: boolean;
 }) {
-  const [sheet, show] = useState<"Add record" | "More" | null>(null);
   const { pathname } = useLocation();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
   return (
-    <Box
-      mih="100dvh"
-      bg={brand.background}
-      pos="relative"
-      pt="env(safe-area-inset-top)"
-      pb="calc(100px + env(safe-area-inset-bottom))"
-    >
+    <>
       <Box
         pos="absolute"
         top={0}
@@ -128,14 +110,30 @@ export function MobileLayout({
           </ActionIcon>
         </Group>
       </Group>
-      <Box
-        component="main"
-        pos="relative"
-        px={16}
-        pt={pathname === "/admin" ? 16 : 0}
-      >
-        {children}
-      </Box>
+    </>
+  );
+}
+
+export function MobileNavigation({
+  user,
+  onAccount,
+  onAdd,
+  onLogout,
+  loggingOut,
+}: {
+  user: User;
+  onAccount: () => void;
+  onAdd: (kind: Kind) => void;
+  onLogout: () => void;
+  loggingOut: boolean;
+}) {
+  const [sheet, show] = useState<"Add record" | "More" | null>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return (
+    <>
       <Group
         component="nav"
         aria-label="Workspace navigation"
@@ -281,6 +279,6 @@ export function MobileLayout({
           )}
         </Stack>
       </Drawer>
-    </Box>
+    </>
   );
 }

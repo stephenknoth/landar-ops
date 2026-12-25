@@ -25,7 +25,7 @@ For backend and frontend hot reload, start the API in one terminal:
 
 ```bash
 cd backend
-uv sync
+uv sync --locked
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
@@ -102,20 +102,15 @@ The source workbook is unchanged. This is an independent database application wi
 
 ## Verify
 
-```bash
-cd backend
-uv run ruff check . --fix
-uv run mypy .
-uv run pytest
-```
+From the repository root, run the applicable checks:
 
 ```bash
-cd frontend
-npm run lint -- --fix
-npm run type-check
-npm test
-npm run build
+make check            # All CI validation steps
+make check-backend    # Ruff, mypy, pytest, deployment script syntax
+make check-frontend   # ESLint, TypeScript, Vitest, production build
 ```
+
+The check targets report formatting and lint problems without automatically editing source files.
 
 Backend tests cover setup and workbook totals, shared editing and concurrency, role boundaries, reimbursement integrity, financial arithmetic, date filters, asset value semantics, account/session revocation, input validation, same-origin protection, and login throttling. Frontend tests cover mutation-driven refetches, preserving unsaved edits after conflicts, and reimbursement form transitions.
 

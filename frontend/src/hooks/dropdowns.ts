@@ -24,11 +24,11 @@ export function assignedDropdowns(
     );
 }
 
-export function dropdownDisplayValues(
-  record: BusinessRecord,
-  catalog?: DropdownCatalog,
+export function indexDropdowns(
+  catalog: DropdownCatalog | undefined,
+  kind: Kind,
 ) {
-  const assignments = assignedDropdowns(catalog, record.data.kind);
+  const assignments = assignedDropdowns(catalog, kind);
   const bindings = assignments
     .filter((item) => item.assignment.target_field)
     .sort(
@@ -46,28 +46,43 @@ export function dropdownDisplayValues(
             binding.assignment.target_field === item.assignment.target_field,
         )?.assignment.id === item.assignment.id,
     )
-    .flatMap(({ dropdown, assignment }) => {
-      let option;
-      let value: string;
-      if (assignment.target_field) {
-        value =
-          record.data.kind === "revenue"
-            ? record.data.revenue_stream
-            : record.data.category;
-        option = dropdown.options.find((option) => option.value === value);
-      } else {
-        const selected = record.dropdown_values?.[String(assignment.id)];
-        if (selected === undefined) return [];
-        value = String(selected);
-        option = dropdown.options.find((option) => option.id === selected);
-      }
-      return [
-        {
-          assignment,
-          value,
-          label: option?.label ?? value,
-          active: dropdown.active && assignment.active && !!option?.active,
-        },
-      ];
-    });
+    .map(({ dropdown, assignment }) => ({
+      dropdown,
+      assignment,
+      byValue: new Map(
+        dropdown.options.map((option) => [option.value, option]),
+      ),
+      byId: new Map(dropdown.options.map((option) => [option.id, option])),
+    }));
+}
+
+export function dropdownDisplayValues(
+  record: BusinessRecord,
+  catalog?: DropdownCatalog,
+  indexed = indexDropdowns(catalog, record.data.kind),
+) {
+  return indexed.flatMap(({ dropdown, assignment, byValue, byId }) => {
+    let option;
+    let value: string;
+    if (assignment.target_field) {
+      value =
+        record.data.kind === "revenue"
+          ? record.data.revenue_stream
+          : record.data.category;
+      option = byValue.get(value);
+    } else {
+      const selected = record.dropdown_values?.[String(assignment.id)];
+      if (selected === undefined) return [];
+      value = String(selected);
+      option = byId.get(selected);
+    }
+    return [
+      {
+        assignment,
+        value,
+        label: option?.label ?? value,
+        active: dropdown.active && assignment.active && !!option?.active,
+      },
+    ];
+  });
 }

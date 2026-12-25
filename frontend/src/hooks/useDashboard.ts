@@ -1,7 +1,10 @@
 import { useTransactions, sumMoney } from "./useTransactions";
 import { useState } from "react";
 import { localDate } from "./format";
-import { useWorkspace } from "./useWorkspace";
+import { useRecords } from "./useRecords";
+import { useSummary } from "./useSummary";
+import { usePaymentMethods } from "./usePaymentMethods";
+import { useDropdowns } from "./useDropdowns";
 
 export function useDashboard(initialPeriod = "all") {
   const [period, setPeriod] = useState<string | null>(initialPeriod);
@@ -14,7 +17,12 @@ export function useDashboard(initialPeriod = "all") {
         ? `${now.getFullYear()}-01-01`
         : "";
   const end = period === "all" ? "" : localDate(now);
-  const workspace = useWorkspace(start, end);
+  const workspace = {
+    records: useRecords(),
+    summary: useSummary(start, end),
+    paymentMethods: usePaymentMethods(),
+    dropdowns: useDropdowns(),
+  };
   const transactions = useTransactions();
   const sales = (transactions.data ?? []).filter(
     (t) =>
@@ -86,6 +94,7 @@ export function useDashboard(initialPeriod = "all") {
   });
   return {
     ...workspace,
+    transactions,
     period,
     setPeriod,
     chart,

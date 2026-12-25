@@ -21,7 +21,7 @@ import {
 } from "../hooks/useTransactions";
 import type { Transaction, TransactionInput } from "../hooks/useTransactions";
 import { localDate } from "../hooks/format";
-import { useWorkspace } from "../hooks/useWorkspace";
+import { useRecords } from "../hooks/useRecords";
 
 export function TransactionEditor({
   transaction,
@@ -34,7 +34,7 @@ export function TransactionEditor({
 }) {
   const events = useEvents();
   const streams = useStreams();
-  const { records } = useWorkspace();
+  const records = useRecords();
   const [draft, setDraft] = useState<TransactionInput>(() =>
     transaction
       ? transactionInput(transaction)
@@ -68,6 +68,7 @@ export function TransactionEditor({
   >(
     transaction ? `/transactions/${transaction.id}` : "/transactions",
     transaction ? "PUT" : "POST",
+    ["transactions", "records", "summary", "audit"],
   );
   const change = <K extends keyof TransactionInput>(
     key: K,

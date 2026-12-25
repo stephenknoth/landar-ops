@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, refreshWorkspace } from "./api";
+import { api, invalidateQueries } from "./api";
 import { useDropdowns } from "./useDropdowns";
 import { assignedDropdowns } from "./dropdowns";
 
@@ -134,11 +134,15 @@ export function useStreams() {
         .map((o) => ({ value: o.value, label: o.label })),
     );
 }
-export function useSalesMutation<T, R>(path: string, method = "POST") {
+export function useSalesMutation<T, R>(
+  path: string,
+  method: string,
+  keys: string[],
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (payload: T) => api<R>(path, method, payload),
-    onSuccess: () => refreshWorkspace(client),
+    onSuccess: () => invalidateQueries(client, keys),
   });
 }
 export function useImportHistory() {

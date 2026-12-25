@@ -1,3 +1,5 @@
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import { QuerySection } from "../components/QuerySection";
 import { useState } from "react";
 import {
   Alert,
@@ -21,7 +23,7 @@ import {
   sumMoney,
 } from "../hooks/useTransactions";
 import type { BusinessEvent, EventInput } from "../hooks/useTransactions";
-import { useWorkspace } from "../hooks/useWorkspace";
+import { useRecords } from "../hooks/useRecords";
 import { localDate, money } from "../hooks/format";
 import { TransactionsPage } from "./TransactionsPage";
 import type { BusinessRecord } from "../hooks/types";
@@ -57,10 +59,14 @@ function EventEditor({
   const save = useSalesMutation<
     EventInput & { revision?: number },
     BusinessEvent
-  >(event ? `/events/${event.id}` : "/events", event ? "PUT" : "POST");
+  >(event ? `/events/${event.id}` : "/events", event ? "PUT" : "POST", [
+    "events",
+    "audit",
+  ]);
   const remove = useSalesMutation<undefined, { message: string }>(
     `/events/${event?.id}?revision=${event?.revision}`,
     "DELETE",
+    ["events", "audit"],
   );
   const [deleting, setDeleting] = useState(false);
   return (
@@ -149,7 +155,7 @@ export function EventsPage({
 }) {
   const events = useEvents();
   const transactions = useTransactions();
-  const { records } = useWorkspace();
+  const records = useRecords();
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -224,7 +230,7 @@ export function EventsPage({
     : [];
   return (
     <Stack>
-      {events.error && <Alert color="red">{events.error.message}</Alert>}
+      <QuerySection queries={[events]}>{null}</QuerySection>
       {event ? (
         <>
           <Group justify="space-between">
@@ -238,25 +244,29 @@ export function EventsPage({
             {event.start_date} – {event.end_date} · {event.location}
           </Text>
           <Text>{event.notes}</Text>
-          <SimpleGrid cols={{ base: 2, sm: 4 }}>
-            {metrics.map((m) => (
-              <Paper key={m.label} withBorder p="md">
-                <Text c="dimmed" size="sm">
-                  {m.label}
-                </Text>
-                <Text fw={600}>{m.value}</Text>
-              </Paper>
-            ))}
-          </SimpleGrid>
+          <QuerySection queries={[records, transactions]}>
+            <SimpleGrid cols={{ base: 2, sm: 4 }}>
+              {metrics.map((m) => (
+                <Paper key={m.label} withBorder p="md">
+                  <Text c="dimmed" size="sm">
+                    {m.label}
+                  </Text>
+                  <Text fw={600}>{m.value}</Text>
+                </Paper>
+              ))}
+            </SimpleGrid>
+          </QuerySection>
           <Title order={4}>Associated records</Title>
-          {linked.map((r) => (
-            <Button key={r.id} variant="light" onClick={() => onSelect(r)}>
-              {r.data.kind} ·{" "}
-              {r.data.kind !== "asset"
-                ? r.data.date + " · " + r.data.project
-                : ""}
-            </Button>
-          ))}
+          <QuerySection queries={[records]}>
+            {linked.map((r) => (
+              <Button key={r.id} variant="light" onClick={() => onSelect(r)}>
+                {r.data.kind} ·{" "}
+                {r.data.kind !== "asset"
+                  ? r.data.date + " · " + r.data.project
+                  : ""}
+              </Button>
+            ))}
+          </QuerySection>
           <TransactionsPage key={event.id} eventId={event.id} embedded />
         </>
       ) : (
@@ -310,16 +320,18 @@ export function EventsPage({
                       {e.start_date} – {e.end_date} · {e.location}
                     </Text>
                   </Stack>
-                  <Text fw={600}>
-                    {money(
-                      sumMoney(
-                        (transactions.data ?? []).filter(
-                          (t) => t.event_id === e.id,
+                  <QuerySection queries={[transactions]}>
+                    <Text fw={600}>
+                      {money(
+                        sumMoney(
+                          (transactions.data ?? []).filter(
+                            (t) => t.event_id === e.id,
+                          ),
+                          "net_sales",
                         ),
-                        "net_sales",
-                      ),
-                    )}
-                  </Text>
+                      )}
+                    </Text>
+                  </QuerySection>
                 </Group>
               </Paper>
             ))}
@@ -327,10 +339,12 @@ export function EventsPage({
         </>
       )}
       {editor && (
-        <EventEditor
-          event={editor === "new" ? undefined : editor}
-          onClose={() => setEditor(null)}
-        />
+        <ErrorBoundary onClose={() => setEditor(null)}>
+          <EventEditor
+            event={editor === "new" ? undefined : editor}
+            onClose={() => setEditor(null)}
+          />
+        </ErrorBoundary>
       )}
     </Stack>
   );

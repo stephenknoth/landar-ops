@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Alert,
   Group,
   Paper,
   SimpleGrid,
@@ -10,9 +9,11 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
+import { QuerySection } from "../components/QuerySection";
 import { RecordsPage } from "./RecordsPage";
 import { TransactionsPage, SalesTotals } from "./TransactionsPage";
-import { useWorkspace } from "../hooks/useWorkspace";
+import { useRecords } from "../hooks/useRecords";
+import { useSummary } from "../hooks/useSummary";
 import {
   useEvents,
   useTransactionSources,
@@ -31,7 +32,8 @@ export function RevenuePage({
 }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const { records, summary } = useWorkspace(from, to);
+  const records = useRecords();
+  const summary = useSummary(from, to);
   const transactions = useTransactions();
   const events = useEvents();
   const sources = useTransactionSources();
@@ -50,6 +52,7 @@ export function RevenuePage({
   const breakdowns = [
     {
       label: "Revenue stream",
+      queries: [records, transactions],
       rows: [
         ...sales.map((t) => [t.revenue_stream || "Unclassified", t.net_sales]),
         ...projects.map((p) => [p.revenue_stream, p.amount_received]),
@@ -57,6 +60,7 @@ export function RevenuePage({
     },
     {
       label: "Channel",
+      queries: [records, transactions],
       rows: [
         ...sales.map((t) => [t.channel, t.net_sales]),
         ...projects.map((p) => ["Project receipts", p.amount_received]),
@@ -64,6 +68,7 @@ export function RevenuePage({
     },
     {
       label: "Source",
+      queries: [records, transactions, sources],
       rows: [
         ...sales.map((t) => [
           sources.data?.find((s) => s.id === t.source_id)?.name ?? "Unknown",
@@ -74,6 +79,7 @@ export function RevenuePage({
     },
     {
       label: "Event",
+      queries: [records, transactions, events],
       rows: [
         ...sales.map((t) => [
           events.data?.find((e) => e.id === t.event_id)?.name ?? "No event",
@@ -111,35 +117,41 @@ export function RevenuePage({
                 onChange={(e) => setTo(e.currentTarget.value)}
               />
             </Group>
-            {summary.error && (
-              <Alert color="red">{summary.error.message}</Alert>
-            )}
             <SimpleGrid cols={{ base: 1, sm: 3 }}>
               <Paper withBorder p="md">
                 <Text c="dimmed">Combined income</Text>
-                <Title order={3}>
-                  {money(summary.data?.revenue_received ?? 0)}
-                </Title>
+                <QuerySection queries={[summary]}>
+                  <Title order={3}>
+                    {money(summary.data?.revenue_received ?? 0)}
+                  </Title>
+                </QuerySection>
               </Paper>
               <Paper withBorder p="md">
                 <Text c="dimmed">Transaction net sales</Text>
-                <Title order={3}>{money(sumMoney(sales, "net_sales"))}</Title>
+                <QuerySection queries={[transactions]}>
+                  <Title order={3}>{money(sumMoney(sales, "net_sales"))}</Title>
+                </QuerySection>
               </Paper>
               <Paper withBorder p="md">
                 <Text c="dimmed">Manual project receipts</Text>
-                <Title order={3}>
-                  {money(
-                    projects.reduce(
-                      (s, p) => s + Math.round(Number(p.amount_received) * 100),
-                      0,
-                    ) / 100,
-                  )}
-                </Title>
+                <QuerySection queries={[records]}>
+                  <Title order={3}>
+                    {money(
+                      projects.reduce(
+                        (s, p) =>
+                          s + Math.round(Number(p.amount_received) * 100),
+                        0,
+                      ) / 100,
+                    )}
+                  </Title>
+                </QuerySection>
               </Paper>
             </SimpleGrid>
-            <SalesTotals rows={sales} />
+            <QuerySection queries={[transactions]}>
+              <SalesTotals rows={sales} />
+            </QuerySection>
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              {breakdowns.map(({ label, rows }) => {
+              {breakdowns.map(({ label, rows, queries }) => {
                 const totals = new Map<string, number>();
                 for (const [name, value] of rows)
                   totals.set(
@@ -150,14 +162,19 @@ export function RevenuePage({
                   <Paper key={label} withBorder p="md">
                     <Stack gap="xs">
                       <Title order={4}>{label}</Title>
-                      {[...totals]
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([name, amount]) => (
-                          <Group key={name} justify="space-between">
-                            <Text>{name}</Text>
-                            <Text fw={600}>{money(amount / 100)}</Text>
-                          </Group>
-                        ))}
+                      <QuerySection queries={queries}>
+                        {!totals.size && (
+                          <Text c="dimmed">No revenue in this period.</Text>
+                        )}
+                        {[...totals]
+                          .sort((a, b) => b[1] - a[1])
+                          .map(([name, amount]) => (
+                            <Group key={name} justify="space-between">
+                              <Text>{name}</Text>
+                              <Text fw={600}>{money(amount / 100)}</Text>
+                            </Group>
+                          ))}
+                      </QuerySection>
                     </Stack>
                   </Paper>
                 );
